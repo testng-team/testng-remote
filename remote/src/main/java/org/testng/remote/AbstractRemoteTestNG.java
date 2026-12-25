@@ -92,6 +92,7 @@ public abstract class AbstractRemoteTestNG extends TestNG implements IRemoteTest
     IMessageSender sender = getMessageSender();
     final MessageHub msh = new MessageHub(sender);
     msh.setDebug(m_debug);
+    int exitCode = 0;
     try {
       msh.connect();
 
@@ -120,12 +121,13 @@ public abstract class AbstractRemoteTestNG extends TestNG implements IRemoteTest
     }
     catch(Throwable cause) {
       cause.printStackTrace(System.err);
+      exitCode = 1;
     }
     finally {
 //      System.out.println("RemoteTestNG finishing: " + (getEnd() - getStart()) + " ms");
       msh.shutDown();
       if (! m_debug && ! m_dontExit) {
-        System.exit(0);
+        System.exit(exitCode);
       }
     }
   }
