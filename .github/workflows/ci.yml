@@ -25,9 +25,9 @@ jobs:
           distribution: 'temurin'
           java-package: 'jdk'
           check-latest: true
-          server-id: 'ossrh' # must match the serverId configured for the nexus-staging-maven-plugin
-          server-username: OSSRH_USERNAME # Env var that holds your OSSRH user name
-          server-password: OSSRH_PASSWORD # Env var that holds your OSSRH user pw
+          server-id: 'ossrh' # must match publishingServerId in central-publishing-maven-plugin
+          server-username: OSSRH_USERNAME # Env var that holds your Central Portal token user name
+          server-password: OSSRH_PASSWORD # Env var that holds your Central Portal token password
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }} # Substituted with the value stored in the referenced secret
           gpg-passphrase: SIGN_KEY_PASS # Env var that holds the key's passphrase
           cache: 'maven'
