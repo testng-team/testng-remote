@@ -6,13 +6,16 @@ import org.testng.ITestRunnerFactory;
 import org.testng.annotations.Test;
 import org.testng.remote.strprotocol.IMessage;
 import org.testng.remote.strprotocol.MessageHelper;
+import org.testng.remote.strprotocol.SuiteMessage;
 import org.testng.remote.strprotocol.TestMessage;
 import org.testng.remote.strprotocol.TestResultMessage;
 import org.testng.xml.XmlClass;
+import org.testng.xml.XmlInclude;
 import org.testng.xml.XmlSuite;
 import org.testng.xml.XmlTest;
 
 import test.remote.MessageServer;
+import test.remote.sample.ExcludedMethodSample;
 import test.remote.sample.FailingConfigurationSample;
 import test.remote.sample.ParallelSample;
 import test.remote.sample.PassingSample;
@@ -98,6 +101,28 @@ public class RemoteTestNG7_9Test {
     Assert.assertEquals(events, expected);
   }
 
+  @Test(timeOut = 60_000)
+  public void anExcludedMethodDoesNotStopTheRun() throws Exception {
+    XmlClass included = new XmlClass(ExcludedMethodSample.class);
+    included.setIncludedMethods(Collections.singletonList(new XmlInclude("included")));
+    XmlSuite suite = new XmlSuite();
+    suite.setName("suite");
+    XmlTest test = new XmlTest(suite);
+    test.setName("test");
+    test.setXmlClasses(Collections.singletonList(included));
+
+    List<String> events = run(new RemoteTestNG7_9(), suite);
+
+    String excluded = ExcludedMethodSample.class.getName() + ".excluded";
+    Assert.assertEquals(events, Arrays.asList(
+        "suite excludes [" + excluded + "]",
+        "test started",
+        "test included " + ITestResult.STARTED,
+        "test included " + ITestResult.SUCCESS,
+        "test finished",
+        "suite excludes [" + excluded + "]"));
+  }
+
   private static List<String> run(RemoteTestNG7_9 remote, XmlSuite.ParallelMode parallel)
       throws Exception {
     return run(remote, createSuite(parallel));
@@ -116,7 +141,12 @@ public class RemoteTestNG7_9Test {
 
       List<String> events = new ArrayList<>();
       for (IMessage message : server.receiveAll(MessageServer.Protocol.JSON)) {
-        if (message instanceof TestMessage) {
+        if (message instanceof SuiteMessage) {
+          SuiteMessage suiteMessage = (SuiteMessage) message;
+          if (!suiteMessage.getExcludedMethods().isEmpty()) {
+            events.add(suiteMessage.getSuiteName() + " excludes " + suiteMessage.getExcludedMethods());
+          }
+        } else if (message instanceof TestMessage) {
           TestMessage test = (TestMessage) message;
           events.add(test.getTestName() + (test.isMessageOnStart() ? " started" : " finished"));
         } else if (message instanceof TestResultMessage) {
