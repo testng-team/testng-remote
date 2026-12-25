@@ -1,6 +1,8 @@
 package org.testng.remote.strprotocol;
 
 import java.io.BufferedReader;
+import java.io.FilterOutputStream;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.ObjectInputStream;
 import java.io.OutputStreamWriter;
@@ -56,12 +58,20 @@ public class AckTest {
     serverThread.setDaemon(true);
     serverThread.start();
 
-    IMessageSender sender = createSender(protocol, server.getLocalPort(), ackSent);
+    BaseMessageSender sender = createSender(protocol, server.getLocalPort());
     try {
       runWithinTimeout("sender blocked on an ACK that arrived before waitForAck",
           () -> {
             sender.connect();
             try {
+              int ackCount = sender.getAckCount();
+              sender.m_outStream = new FilterOutputStream(sender.m_outStream) {
+                @Override
+                public void flush() throws IOException {
+                  super.flush();
+                  awaitAckRecorded(ackCount, sender::getAckCount, ackSent);
+                }
+              };
               sender.sendMessage(new GenericMessage());
             } finally {
               sender.shutDown();
@@ -81,6 +91,7 @@ public class AckTest {
   public void stopReleasesAckWaiter() throws Exception {
     ServerSocket server = new ServerSocket(0);
     server.setSoTimeout((int) TIMEOUT_MILLIS);
+    CountDownLatch releaseServer = new CountDownLatch(1);
     AtomicReference<Throwable> serverError = new AtomicReference<>();
     Thread serverThread = new Thread(() -> {
       try (Socket socket = server.accept()) {
@@ -89,6 +100,7 @@ public class AckTest {
         PrintWriter out = new PrintWriter(
             new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);
         out.println(MessageHelper.STOP_MSG);
+        releaseServer.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
       } catch (Throwable t) {
         serverError.set(t);
       }
@@ -108,6 +120,7 @@ public class AckTest {
             }
           });
     } finally {
+      releaseServer.countDown();
       serverThread.join(TIMEOUT_MILLIS);
       server.close();
     }
@@ -158,6 +171,7 @@ public class AckTest {
     server.setSoTimeout((int) TIMEOUT_MILLIS);
     CountDownLatch accepted = new CountDownLatch(1);
     CountDownLatch stop = new CountDownLatch(1);
+    CountDownLatch releaseServer = new CountDownLatch(1);
     AtomicReference<Throwable> serverError = new AtomicReference<>();
     Thread serverThread = new Thread(() -> {
       try (Socket socket = server.accept()) {
@@ -166,6 +180,7 @@ public class AckTest {
         accepted.countDown();
         stop.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         out.println(MessageHelper.STOP_MSG);
+        releaseServer.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
       } catch (Throwable t) {
         serverError.set(t);
       }
@@ -202,6 +217,7 @@ public class AckTest {
       }
     } finally {
       stop.countDown();
+      releaseServer.countDown();
       sender.shutDown();
       serverThread.join(TIMEOUT_MILLIS);
       server.close();
@@ -211,40 +227,23 @@ public class AckTest {
     }
   }
 
-  private static IMessageSender createSender(String protocol, int port, CountDownLatch ackSent) {
+  private static BaseMessageSender createSender(String protocol, int port) {
     switch (protocol) {
       case "json":
-        return new JsonMessageSender("localhost", port, true) {
-          @Override
-          protected void waitForAck(int ackCount) {
-            awaitAckRecorded(ackCount, this::getAckCount, ackSent);
-            super.waitForAck(ackCount);
-          }
-        };
+        return new JsonMessageSender("localhost", port, true);
       case "serialized":
-        return new SerializedMessageSender("localhost", port, true) {
-          @Override
-          protected void waitForAck(int ackCount) {
-            awaitAckRecorded(ackCount, this::getAckCount, ackSent);
-            super.waitForAck(ackCount);
-          }
-        };
+        return new SerializedMessageSender("localhost", port, true);
       default:
-        return new StringMessageSender("localhost", port, true) {
-          @Override
-          protected void waitForAck(int ackCount) {
-            awaitAckRecorded(ackCount, this::getAckCount, ackSent);
-            super.waitForAck(ackCount);
-          }
-        };
+        return new StringMessageSender("localhost", port, true);
     }
   }
 
   private static void awaitAckRecorded(int ackCount, IntSupplier currentAckCount,
       CountDownLatch ackSent) {
     try {
-      Assert.assertTrue(ackSent.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS));
-      long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MILLIS);
+      long timeout = TIMEOUT_MILLIS / 2;
+      Assert.assertTrue(ackSent.await(timeout, TimeUnit.MILLISECONDS));
+      long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
       while (currentAckCount.getAsInt() == ackCount && System.nanoTime() < deadline) {
         Thread.sleep(1);
       }
