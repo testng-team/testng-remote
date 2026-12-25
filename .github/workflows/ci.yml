@@ -50,3 +50,19 @@ jobs:
           SIGN_KEY_PASS: ${{ secrets.GPG_PASSPHRASE }}
           OSSRH_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           OSSRH_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+
+  testng8:
+    name: TestNG 8
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@v3
+      - name: Set up JDK
+        uses: actions/setup-java@v3
+        with:
+          java-version: '21' # the oldest version that TestNG 8 supports
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Run the tests of the module for TestNG 7.9 and later
+        run: ./mvnw -B -Ptestng8 -pl remote7_9 -am verify
