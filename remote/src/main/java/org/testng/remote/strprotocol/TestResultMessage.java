@@ -3,13 +3,13 @@ package org.testng.remote.strprotocol;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.testng.ITestContext;
 import org.testng.ITestNGMethod;
 import org.testng.ITestResult;
 import org.testng.SkipException;
-import org.testng.collections.Lists;
 
 import com.google.gson.annotations.SerializedName;
 
@@ -336,7 +336,7 @@ public class TestResultMessage implements IStringMessage {
     if(null == objects) {
       return new String[0];
     }
-    List<String> result= Lists.newArrayList(objects.length);
+    List<String> result= new ArrayList<>(objects.length);
     for(Object o: objects) {
       if(null == o) {
         result.add("null");
@@ -375,7 +375,7 @@ public class TestResultMessage implements IStringMessage {
   }
 
   private String[] primitiveArrayToString(Object o) {
-    List<String> results = Lists.newArrayList();
+    List<String> results = new ArrayList<>();
     if (o instanceof byte[]) {
       byte[] array = (byte[]) o;
         for (byte anArray : array) {
@@ -424,7 +424,7 @@ public class TestResultMessage implements IStringMessage {
     if(null == classes) {
       return new String[0];
     }
-    List<String> result= Lists.newArrayList(classes.length);
+    List<String> result= new ArrayList<>(classes.length);
     for(Class<?> cls: classes) {
       result.add(cls.getName());
     }
@@ -433,7 +433,7 @@ public class TestResultMessage implements IStringMessage {
   }
 
   private String[] extractParamTypes(String[] params) {
-    List<String> result= Lists.newArrayList(params.length);
+    List<String> result= new ArrayList<>(params.length);
     for(String s: params) {
       result.add(s.substring(0, s.indexOf(':')));
     }
@@ -442,7 +442,7 @@ public class TestResultMessage implements IStringMessage {
   }
 
   private String[] extractParams(String[] params) {
-    List<String> result= Lists.newArrayList(params.length);
+    List<String> result= new ArrayList<>(params.length);
     for(String s: params) {
       result.add(MessageHelper.replaceNewLineReplacer(s.substring(s.indexOf(':') + 1)));
     }
