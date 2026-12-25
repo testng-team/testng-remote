@@ -8,6 +8,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -15,36 +16,121 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
 import java.util.regex.Pattern;
 
 public class RemoteTestNGVersionTest {
+
+  private static final String POM = "META-INF/maven/org.testng/testng/pom.properties";
+  private static final String MANIFEST = "META-INF/MANIFEST.MF";
 
   @Test
   public void detectsTheTestNgJarThatSuppliedTheTestNgClasses() throws Exception {
     Path fakeJar = Files.createTempFile("testng-6.9.10", ".jar");
     try {
       writeFakeTestNGJar(fakeJar);
-      try (URLClassLoader loader = mixedClassLoader(fakeJar)) {
-        Class<?> remoteTestNG = Class.forName("org.testng.remote.RemoteTestNG", true, loader);
-        Method getVersion = remoteTestNG.getDeclaredMethod("getTestNGVersion");
-        getVersion.setAccessible(true);
-
-        Assert.assertEquals(getVersion.invoke(null).toString(), "6.5.1");
-      }
+      // The fake jar comes first, so only the lookup in TestNG's own jar finds 6.5.1.
+      assertDetected("6.5.1", fakeJar.toUri().toURL(), codeSource(TestNG.class));
     } finally {
       Files.deleteIfExists(fakeJar);
     }
   }
 
-  private static URLClassLoader mixedClassLoader(Path fakeJar) throws Exception {
+  @Test
+  public void readsTheManifestOfTheLoadedJarBeforeScanningTheClasspath() throws Exception {
+    assertDetectedFromRebuiltJar("6.8.0", ".jar",
+        Map.of(MANIFEST, manifest("Specification-Title: testng", "Specification-Version: 6.8")));
+  }
+
+  @Test
+  public void reads613Manifest() throws Exception {
+    assertDetectedFromRebuiltJar("6.13.1", ".jar",
+        Map.of(MANIFEST, manifest("Bundle-SymbolicName: testng", "Bundle-Version: 6.13.1")));
+  }
+
+  @Test
+  public void readsTheLoadedJarWhateverItsExtension() throws Exception {
+    assertDetectedFromRebuiltJar("6.8.0", ".zip",
+        Map.of(MANIFEST, manifest("Specification-Title: testng", "Specification-Version: 6.8")));
+  }
+
+  @Test
+  public void skipsPomWithoutVersion() throws Exception {
+    assertDetectedFromRebuiltJar("6.8.0", ".jar",
+        Map.of(POM, "artifactId=testng\n".getBytes(StandardCharsets.ISO_8859_1),
+            MANIFEST, manifest("Specification-Title: testng", "Specification-Version: 6.8")));
+  }
+
+  @Test
+  public void usesVersionClassFromElsewhereWhenTheLoadedJarHasNoMetadata() throws Exception {
+    Path versionJar = Files.createTempFile("version", ".jar");
+    Path testngJar = Files.createTempFile("testng", ".jar");
+    try {
+      try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(versionJar))) {
+        put(out, "org/testng/internal/Version.class", versionClassBytes("6.9.10"));
+      }
+      rebuildTestNGJar(testngJar, Map.of());
+      assertDetected("6.9.10", versionJar.toUri().toURL(), testngJar.toUri().toURL());
+    } finally {
+      Files.deleteIfExists(versionJar);
+      Files.deleteIfExists(testngJar);
+    }
+  }
+
+  private static void assertDetectedFromRebuiltJar(String expected, String suffix,
+      Map<String, byte[]> metadata) throws Exception {
+    Path jar = Files.createTempFile("testng", suffix);
+    try {
+      rebuildTestNGJar(jar, metadata);
+      assertDetected(expected, jar.toUri().toURL());
+    } finally {
+      Files.deleteIfExists(jar);
+    }
+  }
+
+  private static void assertDetected(String expected, URL... first) throws Exception {
+    try (URLClassLoader loader = mixedClassLoader(first)) {
+      Class<?> remoteTestNG = Class.forName("org.testng.remote.RemoteTestNG", true, loader);
+      Method getVersion = remoteTestNG.getDeclaredMethod("getTestNGVersion");
+      getVersion.setAccessible(true);
+
+      Assert.assertEquals(getVersion.invoke(null).toString(), expected);
+    }
+  }
+
+  // TestNG 6.5.1 classes with the given metadata instead of its own.
+  private static void rebuildTestNGJar(Path jar, Map<String, byte[]> metadata)
+      throws Exception {
+    try (JarFile source = new JarFile(new File(codeSource(TestNG.class).toURI()));
+         JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
+      for (JarEntry entry : Collections.list(source.entries())) {
+        if (entry.getName().startsWith("org/testng/") && !entry.isDirectory()) {
+          try (InputStream in = source.getInputStream(entry)) {
+            put(out, entry.getName(), in.readAllBytes());
+          }
+        }
+      }
+      for (Map.Entry<String, byte[]> e : metadata.entrySet()) {
+        put(out, e.getKey(), e.getValue());
+      }
+    }
+  }
+
+  private static byte[] manifest(String... attributes) {
+    return ("Manifest-Version: 1.0\r\n" + String.join("\r\n", attributes) + "\r\n\r\n")
+        .getBytes(StandardCharsets.ISO_8859_1);
+  }
+
+  private static URLClassLoader mixedClassLoader(URL... first) throws Exception {
     List<URL> urls = new ArrayList<URL>();
     // RemoteTestNG must win over the copy bundled in TestNG 6.5.1.
     urls.add(codeSource(RemoteTestNG.class));
-    urls.add(codeSource(TestNG.class));
-    urls.add(fakeJar.toUri().toURL());
+    Collections.addAll(urls, first);
 
     String classPath = System.getProperty("surefire.test.class.path");
     if (classPath == null) {
