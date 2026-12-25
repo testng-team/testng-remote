@@ -32,6 +32,7 @@ public class JsonMessageSender extends BaseMessageSender {
     }
 
     synchronized (m_outStream) {
+      int ackCount = getAckCount();
       p("Sending message " + message);
 
       BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(m_outStream, "UTF-8"));
@@ -40,7 +41,7 @@ public class JsonMessageSender extends BaseMessageSender {
       bw.newLine();
       bw.flush();
 
-      waitForAck();
+      waitForAck(ackCount);
     }
   }
 

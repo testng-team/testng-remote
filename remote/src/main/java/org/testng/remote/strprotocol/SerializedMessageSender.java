@@ -20,12 +20,13 @@ public class SerializedMessageSender extends BaseMessageSender {
   @Override
   public void sendMessage(IMessage message) throws IOException {
     synchronized(m_outStream) {
+      int ackCount = getAckCount();
       p("Sending message " + message);
       ObjectOutputStream oos = new ObjectOutputStream(m_outStream);
       oos.writeObject(message);
       oos.flush();
 
-      waitForAck();
+      waitForAck(ackCount);
     }
   }
 

@@ -57,10 +57,11 @@ public class StringMessageSender extends BaseMessageSender {
       p("  word:[" + buf.toString() + "]");
     }
 
-    synchronized(m_ackLock) {
+    synchronized(m_outStream) {
+      int ackCount = getAckCount();
       writer.println(msg);
       writer.flush();
-      waitForAck();
+      waitForAck(ackCount);
     }
   }
 

@@ -206,16 +206,34 @@ abstract public class BaseMessageSender implements IMessageSender {
     }
   }
 
+  /** Guarded by m_ackLock. */
   private String m_latestAck;
+  /** Guarded by m_ackLock. */
+  private int m_ackCount;
+  /** Guarded by m_ackLock. */
+  private boolean m_stopped;
+  /** Guarded by m_ackLock. */
+  private boolean m_readerEnded;
 
-  protected void waitForAck() {
+  /** Snapshot before sending, then pass to {@link #waitForAck(int)}. */
+  protected int getAckCount() {
+    synchronized (m_ackLock) {
+      return m_ackCount;
+    }
+  }
+
+  protected void waitForAck(int ackCount) {
     if (m_ack) {
       try {
         p("Message sent, waiting for ACK...");
-        synchronized(m_ackLock) {
-          m_ackLock.wait();
+        String latestAck;
+        synchronized (m_ackLock) {
+          while (m_ackCount == ackCount && !m_stopped && !m_readerEnded) {
+            m_ackLock.wait();
+          }
+          latestAck = m_latestAck;
         }
-        p("... ACK received:" + m_latestAck);
+        p("... ACK received:" + latestAck);
       }
       catch(InterruptedException handled) {
         Thread.currentThread().interrupt();
@@ -250,17 +268,19 @@ abstract public class BaseMessageSender implements IMessageSender {
           }
           boolean acknowledge = message.startsWith(MessageHelper.ACK_MSG);
           boolean stop = MessageHelper.STOP_MSG.equals(message);
-          if(acknowledge || stop) {
-            if (acknowledge) {
-              p("Received ACK:" + message);
+          if (acknowledge) {
+            p("Received ACK:" + message);
+            synchronized (m_ackLock) {
               m_latestAck = message;
-            }
-            synchronized(m_ackLock) {
+              m_ackCount++;
               m_ackLock.notifyAll();
             }
-            if (stop) {
-              break;
+          } else if (stop) {
+            synchronized (m_ackLock) {
+              m_stopped = true;
+              m_ackLock.notifyAll();
             }
+            break;
           } else {
             p("Received unknown message: '" + message + "'");
           }
@@ -285,6 +305,12 @@ abstract public class BaseMessageSender implements IMessageSender {
       catch(IOException ioe) {
         if (isVerbose()) {
           ioe.printStackTrace();
+        }
+      }
+      finally {
+        synchronized (m_ackLock) {
+          m_readerEnded = true;
+          m_ackLock.notifyAll();
         }
       }
     }
