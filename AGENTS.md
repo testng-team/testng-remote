@@ -8,8 +8,11 @@ TestNG Remote runs TestNG in a JVM launched by an IDE (mainly the Eclipse plug-i
 ./mvnw package                 # build and run unit tests
 ./mvnw clean install           # same, and install to ~/.m2
 
-# one adapter's tests (-am builds the core module it depends on)
-./mvnw package -pl remote7_9 -am '-Dtest=Remote*' -Dsurefire.failIfNoSpecifiedTests=false
+# one adapter's tests (-am also builds and tests the core)
+./mvnw package -pl remote7_9 -am
+
+# the 7.9 adapter against the TestNG 8 snapshot (needs Java 21)
+./mvnw -Ptestng8 -pl remote7_9 -am verify
 
 # one method: match the concrete subclass, since `RemoteTest#testJson` runs 0 tests
 ./mvnw package -pl remote7_9 -am '-Dtest=Remote*#testJson' -Dsurefire.failIfNoSpecifiedTests=false
@@ -18,30 +21,31 @@ TestNG Remote runs TestNG in a JVM launched by an IDE (mainly the Eclipse plug-i
 ./mvnw -DskipIntTest=false clean install
 ```
 
-- CI uses JDK 11, the source and target level.
+- The source and target level is 11. CI builds on JDK 11, plus a TestNG 8 job on JDK 21.
 - A `-Dtest` pattern that matches nothing still passes, so check the adapter's `Tests run` count.
 - Unit tests open localhost ports 1242-1244 and integration tests 12345, so don't run two builds at once.
 - Integration tests run the dist jar cached in `~/.groovy/grapes`, which may be older than your build; clear `org.testng.testng-remote` there first. CI also copies `remote-test/src/test/resources/grapeConfig.xml` to `~/.groovy` and clears some `~/.m2` entries (see `ci.yml`). Ask before changing these home-directory files.
 
 ## Architecture
 
-- `remote/` (`testng-remote`): the core. `RemoteTestNG.main` detects the TestNG version (or takes `-version`), picks a `RemoteTestNGFactory` through `ServiceLoader`, and runs it. `AbstractRemoteTestNG` extends `TestNG` and holds the run loop. `strprotocol/` holds the messages and senders (`-protocol object|string|json|stdout`).
-- `remote6_0/` ... `remote7_9/`: one adapter per TestNG version range. Each has only a `RemoteTestNG<ver>` and a `RemoteTestNGFactory<ver>` (registered with `@AutoService`), compiled against its own `testng.version` in `provided` scope. The `<name>` in each module's POM states its range.
+- `remote/` (`testng-remote`): the core. `RemoteTestNG.main` parses the command line with `TestNGArgs`, detects the TestNG version (or takes `-version`), picks a `RemoteTestNGFactory` through `ServiceLoader`, and runs it. `AbstractRemoteTestNG` extends `TestNG` and holds the run loop. `strprotocol/` holds the messages and senders (`-protocol object|string|json|stdout`).
+- `remote6_0/` ... `remote7_9/`: one adapter per TestNG version range. Each has a `RemoteTestNG<ver>` and a `RemoteTestNGFactory<ver>` (registered with `@AutoService`), compiled against its own `testng.version` in `provided` scope. The `<name>` in each module's POM states its range. Adapters before 7.9 wrap the `TestRunner` factory; `remote7_9` registers `RemoteTestListener7_9` and creates no `TestRunner`.
 - `dist/`: shades core and all adapters into `testng-remote-dist-*-shaded.jar`, the artifact IDEs use.
 - `remote-test/`: Groovy integration tests, off by default. See its README.
 
 ## Constraints
 
-- The core compiles against TestNG 6.5.1 but runs on every version from 6.0 up, older and newer. Reach newer APIs by reflection (as `RemoteTestNG` does for `debug`, `host`, `port`) or put the code in an adapter.
+- The core compiles against TestNG 6.5.1 but runs on every version from 6.0 up, older and newer. Don't call APIs that newer versions removed (such as `Maps.newHashMap`); reach version-specific ones by reflection or put the code in an adapter.
+- `TestNGArgs` copies TestNG's option list, because `CommandLineArgs` lost its JCommander annotations in 7.13.0. Add each new TestNG option there.
 - The Eclipse plug-in references the constants at the top of `RemoteTestNG`; changing them breaks it.
-- Gson is relocated to `org.testng.shaded.com.google.gson`. `org.testng.shaded.osgi.framework` is vendored source for version ranges.
+- Gson and JCommander are shaded into the core and relocated under `org.testng.shaded`. `org.testng.shaded.osgi.framework` is vendored source for version ranges.
 - Keep factory version ranges disjoint. `getOrder()` (highest wins) breaks ties only on the `ServiceLoader` path, not in the fallback jar scan.
 - Adapter tests subclass `test.remote.RemoteTest` from the core test-jar and read XML from `remote/target/test-classes`.
 
 ## Adding an adapter
 
 1. Create `remote<ver>/` from the latest adapter, including its test.
-2. Narrow the previous factory's `VersionRange` (a bare `"7.9"` means 7.9 and up) and give the new one a higher `getOrder()`. Update both POMs' `<name>` ranges and set the new `testng.version`. Start the new factory's `VersionRange` where the previous one now ends, and update any version its test passes.
+2. Narrow the previous factory's `VersionRange` (a bare `"7.9"` means 7.9 and up) and give the new one a higher `getOrder()`. Update both POMs' `<name>` ranges and set the new `testng.version`. Start the new factory's `VersionRange` where the previous one now ends, and update any version its test passes. `remote7_9/pom.xml` also tests against TestNG 7.13 and 8; move those runs if the new adapter takes over those versions.
 3. Add the module to the root `pom.xml` (`modules` and `dependencyManagement`) and to `dist/pom.xml` (dependency and shade `include`).
 
 ## Release
