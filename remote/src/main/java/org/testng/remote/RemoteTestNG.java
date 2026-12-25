@@ -134,14 +134,68 @@ public class RemoteTestNG {
     private static String getVersionFromClass() throws Exception {
       @SuppressWarnings("rawtypes")
       Class clazz = Class.forName("org.testng.internal.Version");
+      CodeSource testngCodeSource = getTestNGCodeSource();
+      CodeSource versionCodeSource = clazz.getProtectionDomain().getCodeSource();
       if (isDebug()) {
-        CodeSource codeSource = clazz.getProtectionDomain().getCodeSource();
-        if (codeSource != null) {
-          p("loaded class " + clazz.getCanonicalName() + " at " + codeSource.getLocation());
+        if (versionCodeSource != null) {
+          p("loaded class " + clazz.getCanonicalName() + " at " + versionCodeSource.getLocation());
         }
+        if (testngCodeSource != null) {
+          p("loaded class " + TestNG.class.getCanonicalName() + " at " + testngCodeSource.getLocation());
+        }
+      }
+      if (!isSameCodeSource(testngCodeSource, versionCodeSource)) {
+        throw new ClassNotFoundException("org.testng.internal.Version was loaded from "
+            + versionCodeSource.getLocation() + " but TestNG was loaded from "
+            + testngCodeSource.getLocation() + "; multiple TestNG jars are on the classpath");
       }
       Field field = clazz.getDeclaredField("VERSION");
       return (String) field.get(null);
+    }
+
+    private static CodeSource getTestNGCodeSource() {
+      return TestNG.class.getProtectionDomain().getCodeSource();
+    }
+
+    private static boolean isSameCodeSource(CodeSource first, CodeSource second) {
+      if (first == null || second == null) {
+        return true;
+      }
+      URL firstLocation = first.getLocation();
+      URL secondLocation = second.getLocation();
+      return firstLocation == null || secondLocation == null || firstLocation.equals(secondLocation);
+    }
+
+    /**
+     * Look up a resource in the same jar/directory that provided the loaded TestNG classes,
+     * so another TestNG jar on the classpath cannot supply the version.
+     */
+    private static URL findTestNGResource(String resourceName) {
+      CodeSource codeSource = getTestNGCodeSource();
+      if (codeSource == null || codeSource.getLocation() == null) {
+        return null;
+      }
+      URL location = codeSource.getLocation();
+      try {
+        URL resource;
+        if (location.toString().endsWith(".jar")) {
+          resource = new URL("jar:" + location + "!/" + resourceName);
+        } else {
+          String base = location.toString();
+          if (!base.endsWith("/")) {
+            base += "/";
+          }
+          resource = new URL(new URL(base), resourceName);
+        }
+        try (InputStream in = resource.openStream()) {
+          return resource;
+        }
+      } catch (IOException e) {
+        if (isDebug()) {
+          p("failed to find " + resourceName + " at " + location + ": " + e.getMessage());
+        }
+        return null;
+      }
     }
 
     /**
@@ -156,6 +210,16 @@ public class RemoteTestNG {
      */
     private static Version parseVersionFromPom() throws Exception {
       p("now trying to parse the version from pom.properties");
+
+      URL resource = findTestNGResource("META-INF/maven/org.testng/testng/pom.properties");
+      if (resource != null) {
+        Properties props = new Properties();
+        try (InputStream in = resource.openStream()) {
+          props.load(in);
+        }
+        p("parsing TestNG version at " + resource);
+        return toVersion(props.getProperty("version"));
+      }
 
       // assume this is the same classLoader loading the TestNG classes
       ClassLoader cl = RemoteTestNG.class.getClassLoader();
@@ -196,27 +260,43 @@ public class RemoteTestNG {
     private static Version parseVersionFromManifest() throws Exception {
       p("now trying to parse the version from MANIFEST.MF");
 
+      URL resource = findTestNGResource("META-INF/MANIFEST.MF");
+      if (resource != null) {
+        Version ver = parseVersionFromManifest(resource);
+        if (ver != null) {
+          return ver;
+        }
+      }
+
       ClassLoader cl = RemoteTestNG.class.getClassLoader();
 
       Enumeration<URL> resources = cl.getResources("META-INF/MANIFEST.MF");
       while (resources.hasMoreElements()) {
-        URL url = resources.nextElement();
-        Manifest mf = new Manifest(url.openStream());
-        Attributes mainAttrs = mf.getMainAttributes();
-        if ("testng".equals(mainAttrs.getValue("Specification-Title"))) {
-          p("parsing TestNG version at " + url);
-          return toVersion(mainAttrs.getValue("Specification-Version"));
+        Version ver = parseVersionFromManifest(resources.nextElement());
+        if (ver != null) {
+          return ver;
         }
+      }
 
-        if ("org.testng".equals(mainAttrs.getValue("Bundle-SymbolicName"))) {
-          p("parsing TestNG version at " + url);
-          return toVersion(mainAttrs.getValue("Bundle-Version"));
-        }
+      return null;
+    }
 
-        if ("org.testng.TestNG".equals(mainAttrs.getValue("Main-Class"))) {
-          p("parsing TestNG version at " + url);
-          return toVersion(mainAttrs.getValue("Implementation-Version"));
-        }
+    private static Version parseVersionFromManifest(URL url) throws IOException {
+      Manifest mf = new Manifest(url.openStream());
+      Attributes mainAttrs = mf.getMainAttributes();
+      if ("testng".equals(mainAttrs.getValue("Specification-Title"))) {
+        p("parsing TestNG version at " + url);
+        return toVersion(mainAttrs.getValue("Specification-Version"));
+      }
+
+      if ("org.testng".equals(mainAttrs.getValue("Bundle-SymbolicName"))) {
+        p("parsing TestNG version at " + url);
+        return toVersion(mainAttrs.getValue("Bundle-Version"));
+      }
+
+      if ("org.testng.TestNG".equals(mainAttrs.getValue("Main-Class"))) {
+        p("parsing TestNG version at " + url);
+        return toVersion(mainAttrs.getValue("Implementation-Version"));
       }
 
       return null;
