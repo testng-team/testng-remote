@@ -6,6 +6,7 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.StringReader;
 import java.io.UnsupportedEncodingException;
@@ -27,15 +28,16 @@ public class JsonMessageSender extends BaseMessageSender {
 
   @Override
   public void sendMessage(IMessage message) throws Exception {
-    if (m_outStream == null) {
-      throw new IllegalStateException("Trying to send a message on a shutdown sender");
+    OutputStream out = outStreamFor(message);
+    if (out == null) {
+      return;
     }
 
-    synchronized (m_outStream) {
+    synchronized (out) {
       int ackCount = getAckCount();
       p("Sending message " + message);
 
-      BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(m_outStream, "UTF-8"));
+      BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(out, "UTF-8"));
       JsonWriter writer = new JsonWriter(bw);
       writeMessage(writer, message);
       bw.newLine();

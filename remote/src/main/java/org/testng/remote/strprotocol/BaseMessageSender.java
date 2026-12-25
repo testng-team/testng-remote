@@ -30,7 +30,7 @@ abstract public class BaseMessageSender implements IMessageSender {
   private boolean m_requestStopReceiver;
   private ServerSocket m_serverSocket;
   /** Outgoing message stream. */
-  protected OutputStream m_outStream;
+  protected volatile OutputStream m_outStream;
   /** Used to send ACK and STOP */
   private PrintWriter m_outWriter;
 
@@ -94,6 +94,18 @@ abstract public class BaseMessageSender implements IMessageSender {
         }
       }
     }
+  }
+
+  /**
+   * Returns null and drops the message after {@link #shutDown()}. Callers must keep the result,
+   * because another thread can shut the sender down at any time.
+   */
+  OutputStream outStreamFor(IMessage message) {
+    OutputStream out = m_outStream;
+    if (out == null) {
+      System.err.println("[RemoteTestNG] Sender is shut down, dropping message: " + message);
+    }
+    return out;
   }
 
   private void sendAdminMessage(String message) {

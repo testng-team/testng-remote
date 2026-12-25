@@ -5,6 +5,7 @@ import org.testng.remote.RemoteTestNG;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.io.OutputStream;
 
 
 public class SerializedMessageSender extends BaseMessageSender {
@@ -19,10 +20,15 @@ public class SerializedMessageSender extends BaseMessageSender {
 
   @Override
   public void sendMessage(IMessage message) throws IOException {
-    synchronized(m_outStream) {
+    OutputStream out = outStreamFor(message);
+    if (out == null) {
+      return;
+    }
+
+    synchronized(out) {
       int ackCount = getAckCount();
       p("Sending message " + message);
-      ObjectOutputStream oos = new ObjectOutputStream(m_outStream);
+      ObjectOutputStream oos = new ObjectOutputStream(out);
       oos.writeObject(message);
       oos.flush();
 
