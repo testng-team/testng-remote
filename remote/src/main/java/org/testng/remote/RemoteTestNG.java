@@ -9,6 +9,7 @@ import org.testng.remote.support.RemoteTestNGFactory;
 import org.testng.remote.support.ServiceLoaderHelper;
 import org.testng.shaded.osgi.framework.Version;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
@@ -227,7 +228,7 @@ public class RemoteTestNG {
             // In debug mode, override the port and the XML file to a fixed location
             ra.serPort = Integer.parseInt(DEBUG_PORT);
             cla.suiteFiles = Arrays.asList(new String[] {
-                    DEBUG_SUITE_DIRECTORY + DEBUG_SUITE_FILE
+                    new File(DEBUG_SUITE_DIRECTORY, DEBUG_SUITE_FILE).getPath()
             });
         }
         remoteTestNg.configure(cla);
