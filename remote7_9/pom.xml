@@ -47,6 +47,28 @@
                         <test.resources.dir>${basedir}/../remote/target/test-classes</test.resources.dir>
                     </systemPropertyVariables>
                 </configuration>
+                <executions>
+                    <!-- Since 7.13.0, CommandLineArgs has no JCommander annotations. -->
+                    <execution>
+                        <id>testng-7.13</id>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <classpathDependencyExcludes>
+                                <classpathDependencyExclude>org.testng:testng</classpathDependencyExclude>
+                                <classpathDependencyExclude>com.beust:jcommander</classpathDependencyExclude>
+                            </classpathDependencyExcludes>
+                            <additionalClasspathDependencies>
+                                <additionalClasspathDependency>
+                                    <groupId>org.testng</groupId>
+                                    <artifactId>testng</artifactId>
+                                    <version>7.13.0</version>
+                                </additionalClasspathDependency>
+                            </additionalClasspathDependencies>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

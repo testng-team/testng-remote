@@ -49,6 +49,7 @@
 
     <properties>
         <gson.version>2.12.1</gson.version>
+        <jcommander.version>1.82</jcommander.version>
         <auto-service.version>1.1.1</auto-service.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.source>11</maven.compiler.source>
@@ -63,6 +64,11 @@
                 <groupId>com.google.code.gson</groupId>
                 <artifactId>gson</artifactId>
                 <version>${gson.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.beust</groupId>
+                <artifactId>jcommander</artifactId>
+                <version>${jcommander.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.google.auto.service</groupId>
