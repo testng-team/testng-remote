@@ -46,4 +46,7 @@ if (args.length == 2) {
 }
 
 def args = ["-serport", port, "-protocol", protocol, "-d", "./target/testng-output", "./src/test/resources/testng-remote.xml"] as String[]
-RemoteTestNG.main(args)
+// Groovy 2.4 reports a missing org.testng.CommandLineArgs as MissingMethodException;
+// invoke via reflection so Tester still sees NoClassDefFoundError for old TestNG jars.
+def mainMethod = RemoteTestNG.class.getMethod("main", String[].class)
+mainMethod.invoke(null, [args] as Object[])

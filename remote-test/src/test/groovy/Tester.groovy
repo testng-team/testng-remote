@@ -11,7 +11,7 @@ import org.testng.remote.strprotocol.JsonMessageSender
 // need to download the classifier jar for versions <= 5.11
 classifierVer = new Version("5.11")
 
-groovyVer = System.getProperty("GROOVY_VERSION") ?: "2.3.11"
+groovyVer = System.getProperty("GROOVY_VERSION") ?: "2.4.21"
 ivyVer = System.getProperty("IVY_VERSION") ?: "2.3.0"
 testngRemoteVer = System.getProperty("PROJECT_VERSION") ?: "1.5.1"
 jcmdVer = "1.48"
