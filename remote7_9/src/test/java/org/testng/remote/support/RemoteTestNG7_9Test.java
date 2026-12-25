@@ -5,28 +5,30 @@ import org.testng.ITestResult;
 import org.testng.ITestRunnerFactory;
 import org.testng.annotations.Test;
 import org.testng.remote.strprotocol.IMessage;
-import org.testng.remote.strprotocol.JsonMessageSender;
 import org.testng.remote.strprotocol.MessageHelper;
-import org.testng.remote.strprotocol.MessageHub;
 import org.testng.remote.strprotocol.TestMessage;
 import org.testng.remote.strprotocol.TestResultMessage;
 import org.testng.xml.XmlClass;
 import org.testng.xml.XmlSuite;
 import org.testng.xml.XmlTest;
 
+import test.remote.MessageServer;
 import test.remote.sample.FailingConfigurationSample;
+import test.remote.sample.ParallelSample;
 import test.remote.sample.PassingSample;
 
-import java.io.IOException;
-import java.net.ServerSocket;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 public class RemoteTestNG7_9Test {
 
-  @Test
+  @Test(timeOut = 60_000)
   public void eachResultCarriesTheNameOfItsOwnTest() throws Exception {
     List<String> events = run(new RemoteTestNG7_9(), XmlSuite.ParallelMode.NONE);
 
@@ -42,7 +44,7 @@ public class RemoteTestNG7_9Test {
         "second finished"));
   }
 
-  @Test
+  @Test(timeOut = 60_000)
   public void parallelTestsDoNotMixTheirResults() throws Exception {
     List<String> sequential = run(new RemoteTestNG7_9(), XmlSuite.ParallelMode.NONE);
     List<String> parallel = run(new RemoteTestNG7_9(), XmlSuite.ParallelMode.TESTS);
@@ -53,7 +55,7 @@ public class RemoteTestNG7_9Test {
     Assert.assertEquals(parallel, sequential);
   }
 
-  @Test
+  @Test(timeOut = 60_000)
   public void aCustomFactoryIsCalledForEachTest() throws Exception {
     List<String> created = Collections.synchronizedList(new ArrayList<>());
     RemoteTestNG7_9 remote = new RemoteTestNG7_9() {
@@ -71,42 +73,62 @@ public class RemoteTestNG7_9Test {
     Assert.assertEquals(created, Collections.singletonList("first"));
   }
 
-  private static List<String> run(RemoteTestNG7_9 remote, XmlSuite.ParallelMode parallel)
-      throws Exception {
-    // A new port for each run: the server socket of the previous run can still be closing.
-    int port = findFreePort();
-    remote.setXmlSuites(Collections.singletonList(createSuite(parallel)));
-    remote.setUseDefaultListeners(false);
-    remote.dontExit(true);
-    remote.setHost("localhost");
-    remote.setSerPort(port);
-    remote.setProtocol("json");
-    Thread thread = new Thread(remote::run);
-    thread.start();
-
-    MessageHub hub = new MessageHub(new JsonMessageSender("localhost", port));
-    List<String> events = new ArrayList<>();
-    hub.initReceiver();
-    IMessage message = hub.receiveMessage();
-    while (message != null) {
-      if (message instanceof TestMessage) {
-        TestMessage test = (TestMessage) message;
-        events.add(test.getTestName() + (test.isMessageOnStart() ? " started" : " finished"));
-      } else if (message instanceof TestResultMessage) {
-        TestResultMessage result = (TestResultMessage) message;
-        events.add(result.getName() + " " + result.getMethod() + " "
-            + (result.getResult() - MessageHelper.TEST_RESULT));
+  @Test(timeOut = 60_000)
+  public void noResultIsLostWhenManyMethodsRunInParallel() throws Exception {
+    XmlSuite suite = new XmlSuite();
+    suite.setName("suite");
+    suite.setParallel(XmlSuite.ParallelMode.TESTS);
+    suite.setThreadCount(4);
+    List<String> expected = new ArrayList<>();
+    for (int t = 0; t < 4; t++) {
+      String name = "test" + t;
+      addTest(suite, name, ParallelSample.class);
+      expected.add(name + " started");
+      expected.add(name + " finished");
+      for (int i = 0; i < ParallelSample.INVOCATIONS; i++) {
+        expected.add(name + " passes " + ITestResult.STARTED);
+        expected.add(name + " passes " + ITestResult.SUCCESS);
       }
-      message = hub.receiveMessage();
     }
-    hub.shutDown();
-    thread.join();
-    return events;
+
+    List<String> events = run(new RemoteTestNG7_9(), suite);
+
+    Collections.sort(expected);
+    Collections.sort(events);
+    Assert.assertEquals(events, expected);
   }
 
-  private static int findFreePort() throws IOException {
-    try (ServerSocket socket = new ServerSocket(0)) {
-      return socket.getLocalPort();
+  private static List<String> run(RemoteTestNG7_9 remote, XmlSuite.ParallelMode parallel)
+      throws Exception {
+    return run(remote, createSuite(parallel));
+  }
+
+  private static List<String> run(RemoteTestNG7_9 remote, XmlSuite suite) throws Exception {
+    ExecutorService executor = Executors.newSingleThreadExecutor();
+    try (MessageServer server = new MessageServer()) {
+      remote.setXmlSuites(Collections.singletonList(suite));
+      remote.setUseDefaultListeners(false);
+      remote.dontExit(true);
+      remote.setHost("localhost");
+      remote.setSerPort(server.getPort());
+      remote.setProtocol("json");
+      Future<?> run = executor.submit(remote::run);
+
+      List<String> events = new ArrayList<>();
+      for (IMessage message : server.receiveAll(MessageServer.Protocol.JSON)) {
+        if (message instanceof TestMessage) {
+          TestMessage test = (TestMessage) message;
+          events.add(test.getTestName() + (test.isMessageOnStart() ? " started" : " finished"));
+        } else if (message instanceof TestResultMessage) {
+          TestResultMessage result = (TestResultMessage) message;
+          events.add(result.getName() + " " + result.getMethod() + " "
+              + (result.getResult() - MessageHelper.TEST_RESULT));
+        }
+      }
+      run.get(30, TimeUnit.SECONDS);
+      return events;
+    } finally {
+      executor.shutdownNow();
     }
   }
 

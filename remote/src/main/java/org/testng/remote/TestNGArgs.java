@@ -17,6 +17,10 @@ import java.util.List;
  * <p>Since 7.13.0, {@link CommandLineArgs} has no JCommander annotations, so JCommander cannot fill
  * it. JCommander fills this class instead, and {@link #toCommandLineArgs()} copies the values. Each
  * field has the name of the field to set in {@link CommandLineArgs}.
+ *
+ * <p>This class copies the option list of TestNG, so someone must maintain it: when a TestNG version
+ * adds an option to {@link CommandLineArgs}, add it here too. <code>TestNGArgs7_9Test</code> fails
+ * when an option is missing for a TestNG version that the build uses.
  */
 class TestNGArgs {
 

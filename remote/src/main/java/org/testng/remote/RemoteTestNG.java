@@ -3,6 +3,7 @@ package org.testng.remote;
 import com.beust.jcommander.ParameterException;
 
 import org.testng.CommandLineArgs;
+import org.testng.TestNG;
 import org.testng.TestNGException;
 import org.testng.remote.support.RemoteTestNGFactory;
 import org.testng.remote.support.ServiceLoaderHelper;
@@ -249,10 +250,9 @@ public class RemoteTestNG {
 //    } else {
 //      remoteTestNg.setVerbose(0);
         }
-        try {
+        // TestNG 8.0 removed this check. Without any test to run, run() prints a message.
+        if (hasCommandLineValidation()) {
             AbstractRemoteTestNG.validateCommandLineParameters(cla);
-        } catch (NoSuchMethodError e) {
-            // TestNG 8.0 removed this check. Without any test to run, run() prints a message.
         }
         remoteTestNg.run();
 //    if (m_debug) {
@@ -265,6 +265,15 @@ public class RemoteTestNG {
 //    } else {
 //      remoteTestNg.run();
 //    }
+    }
+
+    private static boolean hasCommandLineValidation() {
+        try {
+            TestNG.class.getDeclaredMethod("validateCommandLineParameters", CommandLineArgs.class);
+            return true;
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
     }
 
     private static void p(String s) {

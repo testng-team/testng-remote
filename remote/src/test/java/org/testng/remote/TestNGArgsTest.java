@@ -53,4 +53,22 @@ public class TestNGArgsTest {
   public void refusesAnOptionThatThisVersionDoesNotHave() {
     TestNGArgs.parse(new RemoteArgs(), "-useGlobalThreadPool").toCommandLineArgs();
   }
+
+  @Test
+  public void aFlagTakesNoValue() {
+    CommandLineArgs args =
+        TestNGArgs.parse(new RemoteArgs(), "-randomizesuites", "true").toCommandLineArgs();
+
+    Assert.assertTrue(args.randomizeSuites);
+    // As with the parser of TestNG, the word after a flag is a suite file.
+    Assert.assertEquals(args.suiteFiles, Arrays.asList("true"));
+  }
+
+  @Test
+  public void useDefaultListenersTakesAValue() {
+    CommandLineArgs args =
+        TestNGArgs.parse(new RemoteArgs(), "-usedefaultlisteners", "false").toCommandLineArgs();
+
+    Assert.assertEquals(args.useDefaultListeners, "false");
+  }
 }
