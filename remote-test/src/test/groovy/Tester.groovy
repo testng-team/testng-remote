@@ -16,6 +16,7 @@ ivyVer = System.getProperty("IVY_VERSION") ?: "2.3.0"
 testngRemoteVer = System.getProperty("PROJECT_VERSION") ?: "1.5.1"
 jcmdVer = "1.48"
 slf4jVer = "1.7.32"
+jqueryVer = "3.5.1"
 
 workingDir = new File(System.getProperty("user.dir"))
 if (System.getProperty("PROJECT_BASEDIR")) {
@@ -42,6 +43,7 @@ grapeRepoDir = System.getenv("HOME") + "/.groovy/grapes"
 remoteTestngJar = "${grapeRepoDir}/org.testng.testng-remote/testng-remote-dist/jars/testng-remote-dist-${testngRemoteVer}-shaded.jar"
 jcmdJar = "${grapeRepoDir}/com.beust/jcommander/jars/jcommander-${jcmdVer}.jar"
 slf4jJar = "${grapeRepoDir}/org.slf4j/slf4j-api/jars/slf4j-api-${slf4jVer}.jar"
+jqueryJar = "${grapeRepoDir}/org.webjars/jquery/jars/jquery-${jqueryVer}.jar"
 
 resultSet = new HashMap<Integer, Set>()
 
@@ -142,7 +144,11 @@ def runTestNGTest(ver) {
             testngJar = "${grapeRepoDir}/org.testng/testng/jars/testng-${ver}-jdk15.jar"
         }
 
-        println "classpath: ${groovyJar}:${ivyJar}:${remoteTestngJar}:${testngJar}:${jcmdJar}:${slf4jJar}\n"
+        def classpath = "${groovyJar}:${ivyJar}:${remoteTestngJar}:${testngJar}:${jcmdJar}:${slf4jJar}"
+        if (needsJquery(ver)) {
+            classpath += ":${jqueryJar}"
+        }
+        println "classpath: ${classpath}\n"
 
         def scriptFile = new File(scriptDir, "TestNGTest.groovy")
         // run the groovy script via Java executable rather than groovy executable, because:
@@ -153,7 +159,7 @@ def runTestNGTest(ver) {
         def output = new StringBuilder()
         def process = new ProcessBuilder(
                 "java",
-                "-classpath", "${groovyJar}:${ivyJar}:${remoteTestngJar}:${testngJar}:${jcmdJar}:${slf4jJar}",
+                "-classpath", classpath.toString(),
                 "-Dtestng.eclipse.verbose",
                 "-Dtestng.eclipse.debug",
                 "groovy.ui.GroovyMain",
@@ -206,6 +212,10 @@ def downloadTestNG(ver) {
         w << "@Grab(group = 'org.slf4j', module = 'slf4j-api', version = '${slf4jVer}')" + "\n"
         w << "@Grab(group = 'org.testng.testng-remote', module = 'testng-remote-dist', version = '${testngRemoteVer}', classifier = 'shaded')" + "\n"
 
+        if (needsJquery(ver)) {
+            w << "@Grab(group = 'org.webjars', module = 'jquery', version = '${jqueryVer}')" + "\n"
+        }
+
         w << "import org.testng.annotations.Test;" + "\n"
     }
 
@@ -222,6 +232,12 @@ def downloadTestNG(ver) {
     } finally {
         grabScriptFile.delete()
     }
+}
+
+// TestNG 7.4.0 to 7.5.1 fail to write reports without the jquery webjar
+def needsJquery(ver) {
+    def v = toVersion(ver.toString())
+    return v.compareTo(new Version("7.4.0")) >= 0 && v.compareTo(new Version("7.6.0")) < 0
 }
 
 def Version toVersion(String ver) {

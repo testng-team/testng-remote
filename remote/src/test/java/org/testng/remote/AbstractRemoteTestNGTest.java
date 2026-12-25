@@ -15,13 +15,23 @@ public class AbstractRemoteTestNGTest {
 
   @Test(timeOut = 60_000)
   public void aCrashExitsWithNonZero() throws Exception {
+    assertExitsWithOne(Crash.class, "expected by the test");
+  }
+
+  @Test(timeOut = 60_000)
+  public void anUnprintableCrashExitsWithNonZero() throws Exception {
+    // nothing gets printed, so check the exit code only
+    assertExitsWithOne(UnprintableCrash.class, "");
+  }
+
+  private static void assertExitsWithOne(Class<?> mainClass, String expectedOutput) throws Exception {
     File outputFile = Files.createTempFile("testng-remote", ".log").toFile();
     Process process = null;
     try {
       process = new ProcessBuilder(
           Paths.get(System.getProperty("java.home"), "bin", "java").toString(),
           "-cp", testClassPath(),
-          Crash.class.getName())
+          mainClass.getName())
           .redirectErrorStream(true)
           .redirectOutput(outputFile)
           .start();
@@ -33,7 +43,7 @@ public class AbstractRemoteTestNGTest {
       String output = readOutput(outputFile);
       Assert.assertTrue(exited, "RemoteTestNG did not exit:\n" + output);
       Assert.assertEquals(process.exitValue(), 1, output);
-      Assert.assertTrue(output.contains("expected by the test"), output);
+      Assert.assertTrue(output.contains(expectedOutput), output);
     } finally {
       if (process != null) {
         process.destroyForcibly();
@@ -54,10 +64,14 @@ public class AbstractRemoteTestNGTest {
   /** Runs a remote TestNG that crashes during initialization. */
   public static class Crash {
     public static void main(String[] args) {
+      run(new IllegalStateException("expected by the test"));
+    }
+
+    static void run(RuntimeException crash) {
       AbstractRemoteTestNG remote = new AbstractRemoteTestNG() {
         @Override
         protected void initialize() {
-          throw new IllegalStateException("expected by the test");
+          throw crash;
         }
 
         @Override
@@ -67,6 +81,18 @@ public class AbstractRemoteTestNGTest {
       };
       remote.setProtocol("stdout");
       remote.run();
+    }
+  }
+
+  /** Crashes with an exception that fails while being printed. */
+  public static class UnprintableCrash {
+    public static void main(String[] args) {
+      Crash.run(new RuntimeException() {
+        @Override
+        public String toString() {
+          throw new IllegalStateException("unprintable");
+        }
+      });
     }
   }
 }

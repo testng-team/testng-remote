@@ -120,8 +120,9 @@ public abstract class AbstractRemoteTestNG extends TestNG implements IRemoteTest
       }
     }
     catch(Throwable cause) {
-      cause.printStackTrace(System.err);
+      // set first: printing can throw
       exitCode = 1;
+      cause.printStackTrace(System.err);
     }
     finally {
 //      System.out.println("RemoteTestNG finishing: " + (getEnd() - getStart()) + " ms");
