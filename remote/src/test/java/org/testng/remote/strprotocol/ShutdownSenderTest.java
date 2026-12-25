@@ -7,6 +7,7 @@ import java.net.ServerSocket;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.testng.Assert;
 import org.testng.annotations.DataProvider;
@@ -54,6 +55,40 @@ public class ShutdownSenderTest {
       } catch (ExecutionException e) {
         Assert.fail("send failed", e.getCause());
       }
+    }
+  }
+
+  @Test(dataProvider = "protocols")
+  public void shutDownDuringASendDoesNotThrowNpe(String protocol) throws Exception {
+    try (ServerSocket server = new ServerSocket(0)) {
+      BaseMessageSender sender = connect(protocol, server.getLocalPort());
+      AtomicBoolean shutDown = new AtomicBoolean();
+      Runnable hook = () -> {
+        shutDown.set(true);
+        sender.shutDown();
+      };
+      // Each sender calls one of these after it takes the stream and before it writes.
+      GenericMessage message = new GenericMessage() {
+        @Override
+        public String toString() {
+          hook.run();
+          return "";
+        }
+
+        @Override
+        public String getMessageAsString() {
+          hook.run();
+          return "";
+        }
+      };
+
+      try {
+        sender.sendMessage(message);
+      } catch (IOException expected) {
+        // the socket is closed
+      }
+
+      Assert.assertTrue(shutDown.get(), "the sender was not shut down during the send");
     }
   }
 
