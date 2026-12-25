@@ -1,30 +1,41 @@
 package org.testng.remote;
 
 import org.testng.Assert;
+import org.testng.IReporter;
+import org.testng.ISuite;
+import org.testng.ITestNGListener;
 import org.testng.ITestRunnerFactory;
 import org.testng.annotations.Test;
+import org.testng.remote.strprotocol.MessageHub;
+import org.testng.xml.XmlSuite;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 public class AbstractRemoteTestNGTest {
 
   @Test(timeOut = 60_000)
   public void aCrashExitsWithNonZero() throws Exception {
-    assertExitsWithOne(Crash.class, "expected by the test");
+    assertExits(1, Crash.class, "expected by the test");
   }
 
   @Test(timeOut = 60_000)
   public void anUnprintableCrashExitsWithNonZero() throws Exception {
-    // nothing gets printed, so check the exit code only
-    assertExitsWithOne(UnprintableCrash.class, "");
+    // the exception never prints, so look for the marker
+    assertExits(1, UnprintableCrash.class, Crash.MARKER);
   }
 
-  private static void assertExitsWithOne(Class<?> mainClass, String expectedOutput) throws Exception {
+  @Test(timeOut = 60_000)
+  public void aReportFailureExitsWithZero() throws Exception {
+    assertExits(0, ReportFailure.class, "report failed by the test");
+  }
+
+  private static void assertExits(int exitCode, Class<?> mainClass, String expectedOutput) throws Exception {
     File outputFile = Files.createTempFile("testng-remote", ".log").toFile();
     Process process = null;
     try {
@@ -42,7 +53,7 @@ public class AbstractRemoteTestNGTest {
       }
       String output = readOutput(outputFile);
       Assert.assertTrue(exited, "RemoteTestNG did not exit:\n" + output);
-      Assert.assertEquals(process.exitValue(), 1, output);
+      Assert.assertEquals(process.exitValue(), exitCode, output);
       Assert.assertTrue(output.contains(expectedOutput), output);
     } finally {
       if (process != null) {
@@ -63,6 +74,8 @@ public class AbstractRemoteTestNGTest {
 
   /** Runs a remote TestNG that crashes during initialization. */
   public static class Crash {
+    static final String MARKER = "crashing in initialize";
+
     public static void main(String[] args) {
       run(new IllegalStateException("expected by the test"));
     }
@@ -71,6 +84,7 @@ public class AbstractRemoteTestNGTest {
       AbstractRemoteTestNG remote = new AbstractRemoteTestNG() {
         @Override
         protected void initialize() {
+          System.out.println(MARKER);
           throw crash;
         }
 
@@ -93,6 +107,43 @@ public class AbstractRemoteTestNGTest {
           throw new IllegalStateException("unprintable");
         }
       });
+    }
+  }
+
+  /** Runs one passing test, then fails like TestNG 7.5 without the jquery webjar. */
+  public static class ReportFailure {
+    public static void main(String[] args) {
+      AbstractRemoteTestNG remote = new AbstractRemoteTestNG() {
+        @Override
+        protected boolean canRun() {
+          return true; // super.run() builds the suite from the test classes
+        }
+
+        @Override
+        protected void installTestListener(MessageHub msh) {
+        }
+
+        @Override
+        protected ITestRunnerFactory buildTestRunnerFactory() {
+          return null;
+        }
+      };
+      remote.setProtocol("stdout");
+      remote.setUseDefaultListeners(false);
+      remote.setTestClasses(new Class[] {Passing.class});
+      remote.addListener((ITestNGListener) new IReporter() {
+        @Override
+        public void generateReport(List<XmlSuite> xmlSuites, List<ISuite> suites, String outputDirectory) {
+          throw new AssertionError("report failed by the test");
+        }
+      });
+      remote.run();
+    }
+  }
+
+  public static class Passing {
+    @Test
+    public void passes() {
     }
   }
 }

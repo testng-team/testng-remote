@@ -122,6 +122,10 @@ public abstract class AbstractRemoteTestNG extends TestNG implements IRemoteTest
     catch(Throwable cause) {
       // set first: printing can throw
       exitCode = 1;
+      // the results are already sent, so a failed report keeps exit code 0
+      if (isReportFailure(cause)) {
+        exitCode = 0;
+      }
       cause.printStackTrace(System.err);
     }
     finally {
@@ -131,6 +135,16 @@ public abstract class AbstractRemoteTestNG extends TestNG implements IRemoteTest
         System.exit(exitCode);
       }
     }
+  }
+
+  private static boolean isReportFailure(Throwable cause) {
+    for (StackTraceElement frame : cause.getStackTrace()) {
+      if (TestNG.class.getName().equals(frame.getClassName())
+          && "generateReports".equals(frame.getMethodName())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   protected void initialize() {

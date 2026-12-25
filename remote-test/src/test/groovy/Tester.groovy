@@ -234,10 +234,10 @@ def downloadTestNG(ver) {
     }
 }
 
-// TestNG 7.4.0 to 7.5.1 fail to write reports without the jquery webjar
+// TestNG 7.4.0 to 7.5.1 fail to write reports without the jquery webjar.
+// 7.5 runs without it, to check that a failed report still exits with 0.
 def needsJquery(ver) {
-    def v = toVersion(ver.toString())
-    return v.compareTo(new Version("7.4.0")) >= 0 && v.compareTo(new Version("7.6.0")) < 0
+    return ver.toString() in ["7.4.0", "7.5.1"]
 }
 
 def Version toVersion(String ver) {
