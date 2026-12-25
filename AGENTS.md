@@ -9,7 +9,7 @@ TestNG Remote runs TestNG in a JVM launched by an IDE (mainly the Eclipse plug-i
 ./mvnw clean install           # same, and install to ~/.m2
 
 # one adapter's tests (-am builds the core module it depends on)
-./mvnw package -pl remote7_9 -am -Dtest=Remote7_9_Test -Dsurefire.failIfNoSpecifiedTests=false
+./mvnw package -pl remote7_9 -am '-Dtest=Remote*' -Dsurefire.failIfNoSpecifiedTests=false
 
 # one method: match the concrete subclass, since `RemoteTest#testJson` runs 0 tests
 ./mvnw package -pl remote7_9 -am '-Dtest=Remote*#testJson' -Dsurefire.failIfNoSpecifiedTests=false
@@ -19,7 +19,9 @@ TestNG Remote runs TestNG in a JVM launched by an IDE (mainly the Eclipse plug-i
 ```
 
 - CI uses JDK 11, the source and target level.
-- Tests open localhost ports 1242-1244, so don't run two builds at once.
+- A `-Dtest` pattern that matches nothing still passes, so check the adapter's `Tests run` count.
+- Unit tests open localhost ports 1242-1244 and integration tests 12345, so don't run two builds at once.
+- Integration tests run the dist jar cached in `~/.groovy/grapes`, which may be older than your build; clear `org.testng.testng-remote` there first. CI also copies `remote-test/src/test/resources/grapeConfig.xml` to `~/.groovy` and clears some `~/.m2` entries (see `ci.yml`). Ask before changing these home-directory files.
 
 ## Architecture
 
@@ -30,16 +32,16 @@ TestNG Remote runs TestNG in a JVM launched by an IDE (mainly the Eclipse plug-i
 
 ## Constraints
 
-- The core compiles against TestNG 6.5.1 but runs against newer ones. Reach newer APIs by reflection (as `RemoteTestNG` does for `debug`, `host`, `port`) or put the code in an adapter.
+- The core compiles against TestNG 6.5.1 but runs on every version from 6.0 up, older and newer. Reach newer APIs by reflection (as `RemoteTestNG` does for `debug`, `host`, `port`) or put the code in an adapter.
 - The Eclipse plug-in references the constants at the top of `RemoteTestNG`; changing them breaks it.
 - Gson is relocated to `org.testng.shaded.com.google.gson`. `org.testng.shaded.osgi.framework` is vendored source for version ranges.
-- When several factories accept a version, the highest `getOrder()` wins.
+- Keep factory version ranges disjoint. `getOrder()` (highest wins) breaks ties only on the `ServiceLoader` path, not in the fallback jar scan.
 - Adapter tests subclass `test.remote.RemoteTest` from the core test-jar and read XML from `remote/target/test-classes`.
 
 ## Adding an adapter
 
 1. Create `remote<ver>/` from the latest adapter, including its test.
-2. Narrow the previous factory's `VersionRange` (a bare `"7.9"` means 7.9 and up) and give the new one a higher `getOrder()`.
+2. Narrow the previous factory's `VersionRange` (a bare `"7.9"` means 7.9 and up) and give the new one a higher `getOrder()`. Update both POMs' `<name>` ranges and set the new `testng.version`.
 3. Add the module to the root `pom.xml` (`modules` and `dependencyManagement`) and to `dist/pom.xml` (dependency and shade `include`).
 
 ## Release
