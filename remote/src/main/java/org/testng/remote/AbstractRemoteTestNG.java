@@ -110,7 +110,7 @@ public abstract class AbstractRemoteTestNG extends TestNG implements IRemoteTest
         msh.sendMessage(gm);
 
         super.addListener((ITestNGListener) new RemoteSuiteListener(msh));
-        setTestRunnerFactory(createDelegatingTestRunnerFactory(buildTestRunnerFactory(), msh));
+        installTestListener(msh);
 
         super.run();
       }
@@ -203,5 +203,24 @@ public abstract class AbstractRemoteTestNG extends TestNG implements IRemoteTest
     }
   }
 
-  protected abstract ITestRunnerFactory createDelegatingTestRunnerFactory(ITestRunnerFactory trf, MessageHub smsh);
+  /**
+   * Installs the listener that sends the test results to the client. This method runs once, just
+   * before the suites start.
+   *
+   * <p>By default, it sets an {@link ITestRunnerFactory} that adds the listener to each
+   * <code>TestRunner</code>. The modules for TestNG 7.9 and later override it, because there
+   * {@link #addListener(ITestNGListener)} is enough.
+   */
+  protected void installTestListener(MessageHub smsh) {
+    setTestRunnerFactory(createDelegatingTestRunnerFactory(buildTestRunnerFactory(), smsh));
+  }
+
+  /**
+   * Wraps a factory, so that each <code>TestRunner</code> it creates gets the listener that sends
+   * the test results. A module that does not override {@link #installTestListener(MessageHub)} must
+   * override this method.
+   */
+  protected ITestRunnerFactory createDelegatingTestRunnerFactory(ITestRunnerFactory trf, MessageHub smsh) {
+    throw new UnsupportedOperationException(getClass().getName() + " does not wrap the test runner factory");
+  }
 }

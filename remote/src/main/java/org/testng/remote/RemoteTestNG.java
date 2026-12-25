@@ -1,9 +1,9 @@
 package org.testng.remote;
 
-import com.beust.jcommander.JCommander;
 import com.beust.jcommander.ParameterException;
 
 import org.testng.CommandLineArgs;
+import org.testng.TestNG;
 import org.testng.TestNGException;
 import org.testng.remote.support.RemoteTestNGFactory;
 import org.testng.remote.support.ServiceLoaderHelper;
@@ -39,9 +39,9 @@ public class RemoteTestNG {
             dumpRevision();
         }
 
-        CommandLineArgs cla = new CommandLineArgs();
         RemoteArgs ra = new RemoteArgs();
-        new JCommander(Arrays.asList(cla, ra), args);
+        TestNGArgs testNGArgs = TestNGArgs.parse(ra, args);
+        CommandLineArgs cla = testNGArgs.toCommandLineArgs();
 
         Version ver = ra.version;
         if (ver == null) {
@@ -67,28 +67,12 @@ public class RemoteTestNG {
         IRemoteTestNG remoteTestNg = factory.createRemoteTestNG();
         remoteTestNg.dontExit(ra.dontExit);
 
-        boolean debug = ra.debug;
-        if (!debug) {
-            // use reflection below for backward compatibility of testng version < 7.10.0
-            try {
-                Field debugField = CommandLineArgs.class.getDeclaredField("debug");
-                Object d = debugField.get(cla);
-                if (d != null) {
-                    if (Boolean.valueOf(d.toString())) {
-                        debug = true;
-                    }
-                }
-            } catch (NoSuchFieldException | IllegalAccessException e) {
-                if (isDebug()) {
-                    e.printStackTrace();
-                }
-            }
-        }
+        boolean debug = ra.debug || testNGArgs.debug;
         m_debug = debug;
         remoteTestNg.setDebug(debug);
         remoteTestNg.setAck(ra.ack);
 
-        initAndRun(remoteTestNg, args, cla, ra);
+        initAndRun(remoteTestNg, args, cla, ra, testNGArgs);
     }
 
     /**
@@ -237,7 +221,8 @@ public class RemoteTestNG {
       return null;
     }
 
-    private static void initAndRun(IRemoteTestNG remoteTestNg, String[] args, CommandLineArgs cla, RemoteArgs ra) {
+    private static void initAndRun(IRemoteTestNG remoteTestNg, String[] args, CommandLineArgs cla, RemoteArgs ra,
+            TestNGArgs testNGArgs) {
         if (m_debug) {
             // In debug mode, override the port and the XML file to a fixed location
             ra.serPort = Integer.parseInt(DEBUG_PORT);
@@ -248,37 +233,13 @@ public class RemoteTestNG {
         remoteTestNg.configure(cla);
         String host = ra.host;
         if (host == null || host.isBlank()) {
-            // use reflection below for backward compatibility of testng version < 7.10.0
-            try {
-                Field hostField = CommandLineArgs.class.getDeclaredField("host");
-                Object h = hostField.get(cla);
-                if (h != null) {
-                    host = (String) h;
-                }
-            } catch (NoSuchFieldException | IllegalAccessException e) {
-                if (isDebug()) {
-                    e.printStackTrace();
-                }
-            }
+            host = testNGArgs.host;
         }
         remoteTestNg.setHost(host);
         remoteTestNg.setSerPort(ra.serPort);
         remoteTestNg.setProtocol(ra.protocol);
 
-        Integer port = null;
-        // use reflection below for backward compatibility of testng version < 7.10.0
-        try {
-            Field portField = CommandLineArgs.class.getDeclaredField("port");
-            Object p = portField.get(cla);
-            if (p != null) {
-                port = Integer.valueOf(p.toString());
-            }
-        } catch (NoSuchFieldException | IllegalAccessException e) {
-            if (isDebug()) {
-                e.printStackTrace();
-            }
-        }
-        remoteTestNg.setPort(port);
+        remoteTestNg.setPort(testNGArgs.port);
         if (isVerbose()) {
             StringBuilder sb = new StringBuilder("Invoked with ");
             for (String s : args) {
@@ -289,7 +250,10 @@ public class RemoteTestNG {
 //    } else {
 //      remoteTestNg.setVerbose(0);
         }
-        AbstractRemoteTestNG.validateCommandLineParameters(cla);
+        // TestNG 8.0 removed this check. Without any test to run, run() prints a message.
+        if (hasCommandLineValidation()) {
+            AbstractRemoteTestNG.validateCommandLineParameters(cla);
+        }
         remoteTestNg.run();
 //    if (m_debug) {
 //      // Run in a loop if in debug mode so it is possible to run several launches
@@ -301,6 +265,15 @@ public class RemoteTestNG {
 //    } else {
 //      remoteTestNg.run();
 //    }
+    }
+
+    private static boolean hasCommandLineValidation() {
+        try {
+            TestNG.class.getDeclaredMethod("validateCommandLineParameters", CommandLineArgs.class);
+            return true;
+        } catch (NoSuchMethodException e) {
+            return false;
+        }
     }
 
     private static void p(String s) {
