@@ -97,15 +97,21 @@ abstract public class BaseMessageSender implements IMessageSender {
   }
 
   /**
-   * Returns null and drops the message after {@link #shutDown()}. Callers must keep the result,
-   * because another thread can shut the sender down at any time.
+   * Returns null and drops the message when there is no stream. Callers must keep the result,
+   * because another thread can shut the sender down at any time, and call again under the lock.
    */
   OutputStream outStreamFor(IMessage message) {
     OutputStream out = m_outStream;
     if (out == null) {
-      System.err.println("[RemoteTestNG] Sender is shut down, dropping message: " + message);
+      reportDropped(message);
     }
     return out;
+  }
+
+  void reportDropped(IMessage message) {
+    // Type only: a result message holds test parameters, which may be secret.
+    System.err.println("[RemoteTestNG] Sender is not connected, dropping "
+        + message.getClass().getSimpleName());
   }
 
   private void sendAdminMessage(String message) {
@@ -192,8 +198,10 @@ abstract public class BaseMessageSender implements IMessageSender {
 
   @Override
   public void shutDown() {
-    closeQuietly(m_outStream);
+    // Clear first, so that no thread takes a closed stream.
+    OutputStream out = m_outStream;
     m_outStream = null;
+    closeQuietly(out);
 
     if (null != m_readerThread) {
       m_readerThread.interrupt();

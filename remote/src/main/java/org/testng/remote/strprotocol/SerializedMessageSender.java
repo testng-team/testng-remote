@@ -26,6 +26,9 @@ public class SerializedMessageSender extends BaseMessageSender {
     }
 
     synchronized(out) {
+      if (outStreamFor(message) == null) {
+        return;
+      }
       int ackCount = getAckCount();
       p("Sending message " + message);
       ObjectOutputStream oos = new ObjectOutputStream(out);

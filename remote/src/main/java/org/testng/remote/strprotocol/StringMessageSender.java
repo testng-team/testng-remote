@@ -60,9 +60,16 @@ public class StringMessageSender extends BaseMessageSender {
     }
 
     synchronized(out) {
+      if (outStreamFor(message) == null) {
+        return;
+      }
       int ackCount = getAckCount();
       writer.println(msg);
       writer.flush();
+      // PrintWriter swallows IOException.
+      if (writer.checkError()) {
+        reportDropped(message);
+      }
       waitForAck(ackCount);
     }
   }

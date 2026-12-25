@@ -1,8 +1,14 @@
 package org.testng.remote.strprotocol;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.net.ServerSocket;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
+import org.testng.Assert;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
@@ -17,36 +23,62 @@ public class ShutdownSenderTest {
   @Test(dataProvider = "protocols")
   public void sendAfterShutDownDropsTheMessage(String protocol) throws Exception {
     try (ServerSocket server = new ServerSocket(0)) {
-      IMessageSender sender = connect(protocol, server.getLocalPort());
+      BaseMessageSender sender = connect(protocol, server.getLocalPort());
       sender.shutDown();
 
       sender.sendMessage(new GenericMessage());
     }
   }
 
-  @Test
-  public void jsonShutDownDuringSendDoesNotThrowNpe() throws Exception {
+  @Test(dataProvider = "protocols", timeOut = 30_000)
+  public void senderWaitingForTheStreamDropsTheMessage(String protocol) throws Exception {
     try (ServerSocket server = new ServerSocket(0)) {
-      final IMessageSender sender = connect("json", server.getLocalPort());
-      // toString() runs after the sender checks the stream and before it writes.
-      GenericMessage message = new GenericMessage() {
-        @Override
-        public String toString() {
-          sender.shutDown();
-          return "";
+      BaseMessageSender sender = connect(protocol, server.getLocalPort());
+      FutureTask<Void> send = new FutureTask<>(() -> {
+        sender.sendMessage(new GenericMessage());
+        return null;
+      });
+      Thread thread = new Thread(send);
+
+      synchronized (sender.m_outStream) {
+        thread.start();
+        while (thread.getState() != Thread.State.BLOCKED) {
+          Assert.assertFalse(send.isDone(), "the send did not wait for the stream");
+          Thread.sleep(10);
         }
-      };
+        sender.shutDown();
+      }
 
       try {
-        sender.sendMessage(message);
-      } catch (IOException expected) {
-        // the socket is closed
+        send.get(10, TimeUnit.SECONDS);
+      } catch (ExecutionException e) {
+        Assert.fail("send failed", e.getCause());
       }
     }
   }
 
-  private static IMessageSender connect(String protocol, int port) throws IOException {
-    IMessageSender sender;
+  @Test
+  public void stringSenderReportsAFailedWrite() throws Exception {
+    try (ServerSocket server = new ServerSocket(0)) {
+      BaseMessageSender sender = connect("string", server.getLocalPort());
+      sender.m_clientSocket.close();
+
+      ByteArrayOutputStream log = new ByteArrayOutputStream();
+      PrintStream err = System.err;
+      System.setErr(new PrintStream(log));
+      try {
+        sender.sendMessage(new GenericMessage());
+      } finally {
+        System.setErr(err);
+        sender.shutDown();
+      }
+
+      Assert.assertTrue(log.toString().contains("dropping GenericMessage"), log.toString());
+    }
+  }
+
+  private static BaseMessageSender connect(String protocol, int port) throws IOException {
+    BaseMessageSender sender;
     switch (protocol) {
       case "object":
         sender = new SerializedMessageSender("localhost", port);
