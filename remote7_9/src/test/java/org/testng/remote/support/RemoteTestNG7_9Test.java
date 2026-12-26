@@ -3,7 +3,10 @@ package org.testng.remote.support;
 import org.testng.Assert;
 import org.testng.ITestResult;
 import org.testng.ITestRunnerFactory;
+import org.testng.SkipException;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
+import org.testng.remote.RemoteTestNG;
 import org.testng.remote.strprotocol.IMessage;
 import org.testng.remote.strprotocol.MessageHelper;
 import org.testng.remote.strprotocol.SuiteMessage;
@@ -19,7 +22,11 @@ import test.remote.sample.ExcludedMethodSample;
 import test.remote.sample.FailingConfigurationSample;
 import test.remote.sample.ParallelSample;
 import test.remote.sample.PassingSample;
+import test.remote.sample.RescuedFailureSample;
+import test.remote.sample.RescuingListener;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -121,6 +128,54 @@ public class RemoteTestNG7_9Test {
         "test included " + ITestResult.SUCCESS,
         "test finished",
         "suite excludes [" + excluded + "]"));
+  }
+
+  @DataProvider
+  public Object[][] listenerRegistrations() {
+    String listener = RescuingListener.class.getName();
+    return new Object[][] {
+      {"", Arrays.asList("-listener", listener)},
+      {"<listeners><listener class-name='" + listener + "'/></listeners>", Collections.emptyList()},
+    };
+  }
+
+  // Needs a new JVM: TestNG reads the listener order settings only once.
+  @Test(timeOut = 60_000, dataProvider = "listenerRegistrations")
+  public void reportsTheStatusThatAUserListenerSets(String listenersXml, List<String> options)
+      throws Exception {
+    // Set in the 7.4 and 7.5 runs, whose releases belong to an older adapter.
+    if (System.getProperty("testng.routed.here") != null) {
+      throw new SkipException("RemoteTestNG rejects this release without the older adapters");
+    }
+    Path suite = Files.createTempFile("suite", ".xml");
+    Files.writeString(suite, "<suite name='suite'>" + listenersXml + "<test name='test'><classes>"
+        + "<class name='" + RescuedFailureSample.class.getName() + "'/></classes></test></suite>");
+    Process process = null;
+    try (MessageServer server = new MessageServer()) {
+      List<String> command = new ArrayList<>(Arrays.asList(
+          Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+          "-cp", System.getProperty("java.class.path"),
+          RemoteTestNG.class.getName(),
+          "-serport", String.valueOf(server.getPort()), "-protocol", "json",
+          "-usedefaultlisteners", "false"));
+      command.addAll(options);
+      command.add(suite.toString());
+      process = new ProcessBuilder(command).inheritIO().start();
+
+      List<Integer> results = new ArrayList<>();
+      for (IMessage message : server.receiveAll(MessageServer.Protocol.JSON)) {
+        if (message instanceof TestResultMessage) {
+          results.add(((TestResultMessage) message).getResult() - MessageHelper.TEST_RESULT);
+        }
+      }
+
+      Assert.assertEquals(results, Arrays.asList(ITestResult.STARTED, ITestResult.SUCCESS));
+    } finally {
+      if (process != null) {
+        process.destroy();
+      }
+      Files.delete(suite);
+    }
   }
 
   private static List<String> run(RemoteTestNG7_9 remote, XmlSuite.ParallelMode parallel)

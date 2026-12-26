@@ -33,6 +33,16 @@ public class RemoteTestNG7_9 extends AbstractRemoteTestNG {
     if (customFactory != null) {
       setTestRunnerFactory(customFactory);
     }
+    callRemoteListenersLast();
     addListener(new RemoteTestListener7_9(smsh));
+  }
+
+  // User listeners can change a result, so TestNG must call ours after them.
+  // TestNG reads this property once, before the run.
+  private static void callRemoteListenersLast() {
+    String key = "testng.preferential.listeners.package";
+    // Keep the user's packages, or TestNG's default for IntelliJ.
+    String packages = System.getProperty(key, "com.intellij.rt.*");
+    System.setProperty(key, packages + "," + RemoteTestListener7_9.class.getPackageName() + ".*");
   }
 }
