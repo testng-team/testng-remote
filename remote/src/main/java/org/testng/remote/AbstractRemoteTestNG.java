@@ -9,6 +9,8 @@ import org.testng.TestNG;
 import org.testng.remote.strprotocol.*;
 import org.testng.xml.XmlSuite;
 
+import java.util.Arrays;
+
 /**
  * Extension of TestNG registering a remote TestListener.
  *
@@ -71,7 +73,8 @@ public abstract class AbstractRemoteTestNG extends TestNG implements IRemoteTest
   }
 
   /**
-   * Configures TestNG from the command line, and checks that it selects something to run.
+   * Configures TestNG from the command line. Where TestNG has the check, it also refuses a command
+   * line that selects nothing to run.
    *
    * <p>This implementation is for the TestNG versions before 7.13. The later ones deprecate {@link
    * CommandLineArgs}, and TestNG 9.0 removes it.
@@ -80,7 +83,15 @@ public abstract class AbstractRemoteTestNG extends TestNG implements IRemoteTest
   public void configure(TestNGArgs args) {
     CommandLineArgs cla = CommandLineArgsFactory.create(args);
     configure(cla);
-    validateCommandLineParameters(cla);
+    // TestNG 8.0 removed this check. Without any test to run, run() prints a message.
+    if (hasCommandLineValidation()) {
+      validateCommandLineParameters(cla);
+    }
+  }
+
+  private static boolean hasCommandLineValidation() {
+    return Arrays.stream(TestNG.class.getDeclaredMethods())
+        .anyMatch(method -> method.getName().equals("validateCommandLineParameters"));
   }
 
   public static String defaultIfStringEmpty(String s, String defaultValue) {

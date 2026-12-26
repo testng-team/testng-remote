@@ -1,9 +1,11 @@
 package org.testng.remote;
 
+import com.beust.jcommander.ParameterException;
 import org.testng.Assert;
 import org.testng.CommandLineArgs;
 import org.testng.TestNGException;
 import org.testng.annotations.Test;
+import org.testng.remote.support.RemoteTestNG7_9;
 import org.testng.xml.XmlSuite;
 
 import java.lang.reflect.Field;
@@ -68,6 +70,12 @@ public class TestNGArgs7_9Test {
   @Test
   public void alwaysRunListenersIsAFlagThatTurnsTheSettingOff() {
     Assert.assertFalse(parse("-alwaysrunlisteners").alwaysRunListeners);
+  }
+
+  @Test(expectedExceptions = ParameterException.class,
+      expectedExceptionsMessageRegExp = "(?s).*at least one testng.xml.*")
+  public void refusesACommandLineThatSelectsNothing() {
+    new RemoteTestNG7_9().configure(TestNGArgs.parse("-verbose", "1"));
   }
 
   private static CommandLineArgs parse(String... args) {
