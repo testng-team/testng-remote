@@ -3,22 +3,25 @@ package org.testng.remote.support;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 import org.testng.remote.IRemoteTestNG;
+import org.testng.remote.RemoteTestNG;
 import org.testng.shaded.osgi.framework.Version;
 
 import java.io.File;
-import java.net.URL;
-import java.net.URLClassLoader;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
-import java.util.regex.Pattern;
 
 public class ServiceLoaderHelperTest {
 
+  private static final String BROKEN = "no.such.Factory";
+
+  // Creating the runner reports which factory won, then ends the JVM.
   public static class Low implements RemoteTestNGFactory {
     @Override
     public boolean accept(Version version) {
@@ -27,6 +30,8 @@ public class ServiceLoaderHelperTest {
 
     @Override
     public IRemoteTestNG createRemoteTestNG() {
+      System.out.println("picked " + getClass().getSimpleName());
+      System.exit(0);
       return null;
     }
 
@@ -43,43 +48,61 @@ public class ServiceLoaderHelperTest {
     }
   }
 
+  // A broken provider makes ServiceLoader throw, so these reach the fallback scan.
+
   @Test
   public void fallbackScanPicksTheHighestOrder() throws Exception {
-    Assert.assertEquals(scan(Low.class.getName(), High.class.getName()), High.class.getName());
+    assertPicked("High", List.of(Low.class.getName(), BROKEN, High.class.getName()));
   }
 
   @Test
-  public void fallbackScanSkipsABrokenFactory() throws Exception {
-    Assert.assertEquals(scan(Low.class.getName(), "no.such.Factory", High.class.getName()),
-        High.class.getName());
+  public void fallbackScanSkipsAMalformedServicesFile() throws Exception {
+    assertPicked("High", List.of(BROKEN, High.class.getName()), List.of("not a class name"));
   }
 
-  // Runs getFirstQuietly(null) over a testng-remote jar listing the providers.
-  private static String scan(String... providers) throws Exception {
-    Path jar = Files.createTempFile("testng-remote", ".jar");
+  // Launches RemoteTestNG with one jar per provider list, as an IDE would with -classpath.
+  @SafeVarargs
+  private static void assertPicked(String expected, List<String>... jars) throws Exception {
+    // The space checks that the scan copes with encoded URLs.
+    Path dir = Files.createTempDirectory("with space");
+    List<Path> created = new ArrayList<>();
     try {
-      try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
-        out.putNextEntry(new JarEntry("META-INF/services/" + RemoteTestNGFactory.class.getName()));
-        out.write(String.join("\n", providers).getBytes(StandardCharsets.UTF_8));
-        out.closeEntry();
+      StringBuilder classPath = new StringBuilder(System.getProperty("surefire.test.class.path",
+          System.getProperty("java.class.path")));
+      for (List<String> providers : jars) {
+        Path jar = dir.resolve("testng-remote-" + created.size() + ".jar");
+        writeServices(jar, providers);
+        created.add(jar);
+        classPath.append(File.pathSeparator).append(jar);
       }
-      List<URL> urls = new ArrayList<>();
-      urls.add(jar.toUri().toURL());
-      String classPath = System.getProperty("surefire.test.class.path",
-          System.getProperty("java.class.path"));
-      for (String entry : classPath.split(Pattern.quote(File.pathSeparator))) {
-        urls.add(new File(entry).toURI().toURL());
-      }
-      try (URLClassLoader loader = new URLClassLoader(urls.toArray(new URL[0]),
-          ClassLoader.getPlatformClassLoader())) {
-        Class<?> helper = loader.loadClass(ServiceLoaderHelper.class.getName());
-        Class<?> version = loader.loadClass(Version.class.getName());
-        Object factory = helper.getMethod("getFirstQuietly", version)
-            .invoke(null, new Object[] {null});
-        return factory.getClass().getName();
-      }
+      Path log = dir.resolve("out.log");
+      created.add(log);
+
+      Process process = new ProcessBuilder(
+          Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+          "-cp", classPath.toString(), RemoteTestNG.class.getName(), "-version", "7.9.0")
+          .redirectErrorStream(true)
+          .redirectOutput(log.toFile())
+          .start();
+      boolean exited = process.waitFor(60, TimeUnit.SECONDS);
+      process.destroyForcibly();
+
+      Assert.assertTrue(exited);
+      String output = Files.readString(log);
+      Assert.assertTrue(output.contains("picked " + expected), output);
     } finally {
-      Files.deleteIfExists(jar);
+      for (Path p : created) {
+        Files.deleteIfExists(p);
+      }
+      Files.deleteIfExists(dir);
+    }
+  }
+
+  private static void writeServices(Path jar, List<String> providers) throws IOException {
+    try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
+      out.putNextEntry(new JarEntry("META-INF/services/" + RemoteTestNGFactory.class.getName()));
+      out.write(String.join("\n", providers).getBytes(StandardCharsets.UTF_8));
+      out.closeEntry();
     }
   }
 }

@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.Enumeration;
 import java.util.Map.Entry;
 import java.util.Properties;
+import java.util.ServiceConfigurationError;
 import java.util.jar.Attributes;
 import java.util.jar.Manifest;
 
@@ -61,7 +62,8 @@ public class RemoteTestNG {
             factory = ServiceLoaderHelper.getFirst(ver);
         } catch (TestNGException e) {
             throw e;
-        } catch (Exception e) {
+        } catch (Exception | ServiceConfigurationError | LinkageError e) {
+            // ServiceLoader reports a broken provider as an Error.
             if (isDebug()) {
                 e.printStackTrace();
             }
