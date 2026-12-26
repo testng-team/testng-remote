@@ -3,7 +3,10 @@
 import groovy.json.JsonSlurper
 import org.osgi.framework.Version
 
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 //
 // global var
@@ -51,7 +54,8 @@ bshJar = "${grapeRepoDir}/org.beanshell/bsh/jars/bsh-${bshVer}.jar"
 guiceJar = "${grapeRepoDir}/com.google.inject/guice/jars/guice-${guiceVer}.jar"
 
 // a TestNG version that hangs must not block the other ones
-timeoutSeconds = 120
+downloadTimeoutSeconds = 300
+testTimeoutSeconds = 120
 
 // The events that each version must send exactly once for SimpleTest.
 // Some versions also announce the start of testSkip, so it is not checked.
@@ -62,6 +66,22 @@ expectedEvents = [
         "start testFail", "failure testFail",
         "skip testSkip",
 ]
+
+// [a, b] when a must come before b. The order of the test methods depends on the version.
+expectedOrder = [
+        ["suite start Remote", "test start RemoteTest"],
+        ["test finish RemoteTest", "suite finish Remote"],
+        ["start testPass", "success testPass"],
+        ["start testFail", "failure testFail"],
+        ["failure testFail", "skip testSkip"],
+        ["start testSkip", "skip testSkip"],
+]
+["start testPass", "start testFail", "start testSkip", "skip testSkip"].each {
+    expectedOrder << ["test start RemoteTest", it]
+}
+["success testPass", "failure testFail", "skip testSkip"].each {
+    expectedOrder << [it, "test finish RemoteTest"]
+}
 
 resultSet = new HashMap<Integer, Set>()
 
@@ -134,6 +154,8 @@ resultSet.each {
 }
 println ""
 
+// failed if all the selected versions were skipped
+assert !resultSet.isEmpty()
 // failed if there's any OTHER failures
 assert resultSet[-1] == null
 // failed if a version ran without sending the expected events
@@ -161,19 +183,18 @@ def runTestNGTest(ver) {
         return -1
     }
 
-    def events = Collections.synchronizedList([])
     // a free port, so that a run never gets the events of another one
     def server = new ServerSocket(0)
     def port = server.localPort
-    def receiver = Thread.startDaemon {
-        try {
-            server.accept().withCloseable { socket ->
-                socket.inputStream.eachLine("UTF-8") { line -> events << new JsonSlurper().parseText(line) }
-            }
-        } catch (SocketException e) {
-            // the process ended without a connection, or was killed
+    // returns the events once the process closes the connection
+    def receiver = new FutureTask<List>({
+        def events = []
+        server.accept().withCloseable { socket ->
+            socket.inputStream.eachLine("UTF-8") { line -> events << new JsonSlurper().parseText(line) }
         }
-    }
+        return events
+    })
+    Thread.startDaemon { receiver.run() }
 
     try {
         def testngJar = "${grapeRepoDir}/org.testng/testng/jars/testng-${ver}.jar"
@@ -199,8 +220,7 @@ def runTestNGTest(ver) {
         //      2) groovy @Grad can't specify the order of the jar on the classpath,
         //          while testng-remote need to be on front of testng
         //          (since some older version of testng jar contains older version of RemoteTestNG)
-        def output = new StringBuilder()
-        def process = new ProcessBuilder(
+        def result = runProcess(testTimeoutSeconds,
                 "java",
                 "-classpath", classpath.toString(),
                 "-Dtestng.eclipse.verbose",
@@ -208,22 +228,11 @@ def runTestNGTest(ver) {
                 "groovy.ui.GroovyMain",
                 scriptFile.absolutePath,
                 "json", "" + port)
-                .directory(workingDir).redirectErrorStream(true).start()
-        def outputReader = Thread.startDaemon {
-            process.inputStream.eachLine { println it; output << it.toString() }
-        }
-        if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
-            process.destroyForcibly().waitFor()
-            println "killed after ${timeoutSeconds} seconds"
-            return -1
-        }
-        outputReader.join()
-        def exitValue = process.exitValue()
-        if (exitValue == 0) {
+        if (result.exitValue == 0) {
             // the exit value is also 0 when no test ran
-            receiver.join(5000)
-            return hasExpectedEvents(events) ? 0 : 3
+            return hasExpectedEvents(receiver) ? 0 : 3
         } else {
+            def output = result.output
             if (output.contains("is not a supported TestNG version")) {
                 return 1
             } else if (output.contains("java.lang.NoClassDefFoundError")) {
@@ -237,8 +246,37 @@ def runTestNGTest(ver) {
     }
 }
 
-def hasExpectedEvents(messages) {
-    def events = messages.collect { describe(it) }
+/**
+ * run a process and print its output
+ *
+ * @return its exitValue and its output; the exit value is -1 if the process was killed after the timeout
+ */
+def runProcess(long timeoutSeconds, String... command) {
+    def output = new StringBuffer()
+    def process = new ProcessBuilder(command).directory(workingDir).redirectErrorStream(true).start()
+    def outputReader = Thread.startDaemon {
+        process.inputStream.eachLine { println it; output << it.toString() }
+    }
+    if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+        process.destroyForcibly().waitFor()
+        println "killed after ${timeoutSeconds} seconds"
+        return [exitValue: -1, output: output.toString()]
+    }
+    outputReader.join()
+    return [exitValue: process.exitValue(), output: output.toString()]
+}
+
+def hasExpectedEvents(FutureTask<List> receiver) {
+    def events
+    try {
+        events = receiver.get(5, TimeUnit.SECONDS).collect { describe(it) }
+    } catch (ExecutionException e) {
+        println "WRONG EVENTS: the client failed: ${e.cause}"
+        return false
+    } catch (TimeoutException e) {
+        println "WRONG EVENTS: the process ended, but the client got no connection or no end of the events"
+        return false
+    }
     println "received events: ${events}"
 
     def missing = expectedEvents - events
@@ -246,10 +284,13 @@ def hasExpectedEvents(messages) {
     def unexpected = events.countBy { it }.findAll { event, count ->
         count > 1 || !(event in expectedEvents || event in ["suite count", "start testSkip"])
     }
-    if (missing || unexpected) {
-        println "WRONG EVENTS: missing ${missing}, unexpected ${unexpected}"
+    def misplaced = expectedOrder.findAll { first, second ->
+        first in events && second in events && events.indexOf(first) > events.indexOf(second)
     }
-    return !missing && !unexpected
+    if (missing || unexpected || misplaced) {
+        println "WRONG EVENTS: missing ${missing}, unexpected ${unexpected}, wrong order ${misplaced}"
+    }
+    return !missing && !unexpected && !misplaced
 }
 
 // the numbers come from MessageHelper in testng-remote
@@ -309,15 +350,11 @@ def downloadTestNG(ver) {
     }
 
     try {
-        def grapeProc = new ProcessBuilder(
+        return runProcess(downloadTimeoutSeconds,
                 "java",
                 "-classpath", "${groovyJar}:${ivyJar}",
                 "groovy.ui.GroovyMain",
-                grabScriptFile.absolutePath)
-                .directory(workingDir).redirectErrorStream(true).start()
-        grapeProc.inputStream.eachLine { println it }
-        grapeProc.waitFor();
-        return grapeProc.exitValue()
+                grabScriptFile.absolutePath).exitValue
     } finally {
         grabScriptFile.delete()
     }
