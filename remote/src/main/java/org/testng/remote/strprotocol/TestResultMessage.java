@@ -126,7 +126,11 @@ public class TestResultMessage implements IStringMessage {
       instName = result.getInstanceName();
     } catch (NoSuchMethodError e) {
       // for testng version < 6.5.1
-      instName = result.getInstance().getClass().getName();
+      Object instance = result.getInstance();
+      // no instance for a method skipped because its dependency failed
+      instName = instance == null
+          ? result.getTestClass().getName()
+          : instance.getClass().getName();
     }
 
     Class<?>[] paramTypes = new Class<?>[0];

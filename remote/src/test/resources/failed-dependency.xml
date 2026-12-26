@@ -1,0 +1,11 @@
+<!DOCTYPE suite SYSTEM "http://beust.com/testng/testng-1.0.dtd" >
+
+<suite name="Remote" verbose="0">
+
+  <test name="FailedDependency">
+    <classes>
+      <class name="test.remote.sample.FailedDependencySample" />
+    </classes>
+  </test>
+
+</suite>
