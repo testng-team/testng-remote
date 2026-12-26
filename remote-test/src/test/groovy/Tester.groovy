@@ -128,7 +128,7 @@ resultSet.each {
             println it.key + " - NoClassDefFoundError:"
             break;
         case 3:
-            println it.key + " - WRONG EVENTS:"
+            println it.key + " - WRONG EVENTS OR FAILED REPORT:"
             break;
         default:
             println it.key + " - OTHERS:"
@@ -159,7 +159,7 @@ resultSet[2].each {
  * run the testng test with groovy in a separate process
  *
  * @param ver the testng version
- * @return 0 - success; 1 - unsupported version detected; 2 - NoClassDefFoundError; 3 - wrong events; -1 - others;
+ * @return 0 - success; 1 - unsupported version detected; 2 - NoClassDefFoundError; 3 - wrong events or failed report; -1 - others;
  */
 def runTestNGTest(ver) {
     try {
