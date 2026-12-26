@@ -35,8 +35,8 @@ public class SkipFailedInvocationCountsTest {
     remote.dontExit(true);
     remote.setProtocol("stdout");
     remote.setSerPort(1);
-    remote.configure(TestNGArgs.parse(
-        ("-d " + directory + " -usedefaultlisteners false " + suite).split(" ")));
+    remote.configure(TestNGArgs.parse(new String[] {
+        "-d", directory.toString(), "-usedefaultlisteners", "false", suite.toString()}));
     remote.run();
 
     Assert.assertEquals(AlwaysFails.invocations, expected);
