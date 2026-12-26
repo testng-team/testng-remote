@@ -32,7 +32,8 @@ import org.testng.xml.XmlTest;
 public class RemoteTestNG4_4 extends SuiteFileRemoteTestNG<XmlSuite> {
 
   public RemoteTestNG4_4() {
-    super("-d", "-groups", "-excludegroups", "-log", "-usedefaultlisteners");
+    // No -groups or -excludegroups: these versions ignore them with suite files.
+    super("-d", "-log", "-usedefaultlisteners");
   }
 
   @Override
@@ -78,18 +79,6 @@ public class RemoteTestNG4_4 extends SuiteFileRemoteTestNG<XmlSuite> {
     }
     if (args.outputDirectory != null) {
       result.setOutputDirectory(args.outputDirectory);
-    }
-    if (args.groups != null) {
-      result.setGroups(args.groups);
-    }
-    if (args.excludedGroups != null) {
-      try {
-        // private in 4.4.7
-        invokeHidden(result, "setExcludedGroups", String.class, args.excludedGroups);
-      } catch (NoSuchMethodException e) {
-        // before 4.4.7
-        throw TestNGArgs.unsupported("-excludegroups");
-      }
     }
     if (args.verbose != null) {
       try {

@@ -12,7 +12,6 @@ public class RemoteTestNG4_4ConfigureTest {
   public Object[][] accepted() {
     return new Object[][] {
       {"-d out suite.xml"},
-      {"-groups a,b -excludegroups c suite.xml"},
       {"-log 2 suite.xml"},
       {"-verbose 2 suite.xml"},
       {"-usedefaultlisteners false suite.xml"},
@@ -35,6 +34,8 @@ public class RemoteTestNG4_4ConfigureTest {
       {"-parallel tests suite.xml", "-parallel"},
       {"-listener a.B suite.xml", "-listener"},
       {"-junit suite.xml", "-junit"},
+      {"-groups a suite.xml", "-groups"},
+      {"-excludegroups a suite.xml", "-excludegroups"},
       {"-d out", "a suite file"},
     };
   }
