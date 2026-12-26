@@ -115,62 +115,62 @@
             </dependency>
             <dependency>
                 <groupId>org.testng</groupId>
-                <artifactId>testng-remote6_0</artifactId>
+                <artifactId>testng-remote-6_0</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.testng</groupId>
-                <artifactId>testng-remote2_0</artifactId>
+                <artifactId>testng-remote-2_0</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.testng</groupId>
-                <artifactId>testng-remote4_4</artifactId>
+                <artifactId>testng-remote-4_4</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.testng</groupId>
-                <artifactId>testng-remote6_5</artifactId>
+                <artifactId>testng-remote-6_5</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.testng</groupId>
-                <artifactId>testng-remote6_9_7</artifactId>
+                <artifactId>testng-remote-6_9_7</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.testng</groupId>
-                <artifactId>testng-remote6_9_10</artifactId>
+                <artifactId>testng-remote-6_9_10</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.testng</groupId>
-                <artifactId>testng-remote6_10</artifactId>
+                <artifactId>testng-remote-6_10</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.testng</groupId>
-                <artifactId>testng-remote6_12</artifactId>
+                <artifactId>testng-remote-6_12</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.testng</groupId>
-                <artifactId>testng-remote7_8</artifactId>
+                <artifactId>testng-remote-7_8</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.testng</groupId>
-                <artifactId>testng-remote7_9</artifactId>
+                <artifactId>testng-remote-7_9</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.testng</groupId>
-                <artifactId>testng-remote7_13</artifactId>
+                <artifactId>testng-remote-7_13</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.testng</groupId>
-                <artifactId>testng-remote7_9</artifactId>
+                <artifactId>testng-remote-7_9</artifactId>
                 <version>${project.version}</version>
                 <type>test-jar</type>
                 <scope>test</scope>

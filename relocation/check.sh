@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks that Maven follows the groupId before 2.0 to the new one, for each relocated artifact.
+# Checks that Maven follows the coordinates before 2.0 to the new ones, for each relocated artifact.
 # It installs the build in its own local repository: ~/.m2 may have artifacts of another build.
 # Extra arguments go to Maven.
 set -eu
@@ -44,6 +44,6 @@ check testng-remote-dist "" testng-remote-dist:jar
 check testng-remote-dist shaded testng-remote-dist:jar:shaded
 for directory in relocation/testng-remote[0-9]*; do
   adapter=$(basename "$directory")
-  # the core comes through the dependencies of the adapter
-  check "$adapter" "" "$adapter:jar" testng-remote:jar
+  # testng-remote7_9 is now testng-remote-7_9, and the core comes through its dependencies
+  check "$adapter" "" "testng-remote-${adapter#testng-remote}:jar" testng-remote:jar
 done

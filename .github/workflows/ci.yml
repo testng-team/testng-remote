@@ -68,7 +68,7 @@ jobs:
         run: ./mvnw -B -Ptestng8 -pl remote7_13 -am verify
 
   relocation:
-    name: Relocation from the old groupId
+    name: Relocation from the old coordinates
     runs-on: ubuntu-22.04
 
     steps:
