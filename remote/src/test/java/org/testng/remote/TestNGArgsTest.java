@@ -13,10 +13,10 @@ public class TestNGArgsTest {
   public void copiesTheOptionsAndTheSuiteFiles() {
     RemoteArgs remoteArgs = new RemoteArgs();
 
-    CommandLineArgs args = TestNGArgs.parse(remoteArgs,
+    CommandLineArgs args = CommandLineArgsFactory.create(TestNGArgs.parse(remoteArgs,
         "-serport", "12345", "-dontexit",
         "-verbose", "2", "-groups", "fast", "-methods", "a.B.c,a.B.d", "-parallel", "tests",
-        "first.xml", "second.xml").toCommandLineArgs();
+        "first.xml", "second.xml"));
 
     Assert.assertEquals(remoteArgs.serPort, Integer.valueOf(12345));
     Assert.assertTrue(remoteArgs.dontExit);
@@ -31,7 +31,7 @@ public class TestNGArgsTest {
   public void keepsTheDefaultsOfTestNG() {
     CommandLineArgs expected = new CommandLineArgs();
 
-    CommandLineArgs args = TestNGArgs.parse(new RemoteArgs(), "suite.xml").toCommandLineArgs();
+    CommandLineArgs args = CommandLineArgsFactory.create(TestNGArgs.parse(new RemoteArgs(), "suite.xml"));
 
     Assert.assertEquals(args.xmlPathInJar, expected.xmlPathInJar);
     Assert.assertEquals(args.useDefaultListeners, expected.useDefaultListeners);
@@ -51,13 +51,13 @@ public class TestNGArgsTest {
   @Test(expectedExceptions = TestNGException.class,
       expectedExceptionsMessageRegExp = "(?s).*does not support the option -useGlobalThreadPool.*")
   public void refusesAnOptionThatThisVersionDoesNotHave() {
-    TestNGArgs.parse(new RemoteArgs(), "-useGlobalThreadPool").toCommandLineArgs();
+    CommandLineArgsFactory.create(TestNGArgs.parse(new RemoteArgs(), "-useGlobalThreadPool"));
   }
 
   @Test
   public void aFlagTakesNoValue() {
     CommandLineArgs args =
-        TestNGArgs.parse(new RemoteArgs(), "-randomizesuites", "true").toCommandLineArgs();
+        CommandLineArgsFactory.create(TestNGArgs.parse(new RemoteArgs(), "-randomizesuites", "true"));
 
     Assert.assertTrue(args.randomizeSuites);
     // As with the parser of TestNG, the word after a flag is a suite file.
@@ -67,7 +67,7 @@ public class TestNGArgsTest {
   @Test
   public void useDefaultListenersTakesAValue() {
     CommandLineArgs args =
-        TestNGArgs.parse(new RemoteArgs(), "-usedefaultlisteners", "false").toCommandLineArgs();
+        CommandLineArgsFactory.create(TestNGArgs.parse(new RemoteArgs(), "-usedefaultlisteners", "false"));
 
     Assert.assertEquals(args.useDefaultListeners, "false");
   }

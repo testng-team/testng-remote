@@ -1,13 +1,11 @@
 package org.testng.remote;
 
-import org.testng.CommandLineArgs;
-
 public interface IRemoteTestNG {
 
     void dontExit(boolean dontExit);
     void setDebug(boolean debug);
     void setAck(boolean ack);
-    void configure(CommandLineArgs cla);
+    void configure(TestNGArgs args);
     void setHost(String host);
     void setSerPort(Integer serPort);
     void setProtocol(String protocol);

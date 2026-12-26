@@ -9,7 +9,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Runs TestNG 7.9 and later.
+ * Runs TestNG 7.9 to 7.12. The adapter for 7.13 and later extends this class.
  *
  * <p>This class does not create any <code>TestRunner</code>. The constructors of
  * <code>TestRunner</code> and <code>TestNG.getConfiguration()</code> use internal types of TestNG,
