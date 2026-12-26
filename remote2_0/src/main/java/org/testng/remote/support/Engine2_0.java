@@ -1,5 +1,6 @@
 package org.testng.remote.support;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -38,11 +39,24 @@ final class Engine2_0 {
     try {
       return method.invoke(target, args);
     } catch (InvocationTargetException e) {
-      if (e.getCause() instanceof Error) {
-        throw (Error) e.getCause();
-      }
-      throw (Exception) e.getCause();
+      throw unwrap(e);
     }
+  }
+
+  static Object newInstance(Constructor<?> constructor) throws Exception {
+    try {
+      return constructor.newInstance();
+    } catch (InvocationTargetException e) {
+      throw unwrap(e);
+    }
+  }
+
+  /** Throws the cause if it is an error, else returns it. */
+  private static Exception unwrap(InvocationTargetException e) {
+    if (e.getCause() instanceof Error) {
+      throw (Error) e.getCause();
+    }
+    return (Exception) e.getCause();
   }
 
   static Object implement(String type, InvocationHandler handler) throws ClassNotFoundException {

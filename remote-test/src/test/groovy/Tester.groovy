@@ -128,7 +128,7 @@ resultSet.each {
             println it.key + " - NoClassDefFoundError:"
             break;
         case 3:
-            println it.key + " - WRONG EVENTS:"
+            println it.key + " - WRONG EVENTS OR FAILED REPORT:"
             break;
         default:
             println it.key + " - OTHERS:"
@@ -142,7 +142,7 @@ println ""
 assert !resultSet.isEmpty()
 // failed if there's any OTHER failures
 assert resultSet[-1] == null
-// failed if a version ran without sending the expected events
+// failed if a version sent wrong events or failed to write a report
 assert resultSet[3] == null
 
 def minVer = new Version("2.0")
@@ -159,7 +159,7 @@ resultSet[2].each {
  * run the testng test with groovy in a separate process
  *
  * @param ver the testng version
- * @return 0 - success; 1 - unsupported version detected; 2 - NoClassDefFoundError; 3 - wrong events; -1 - others;
+ * @return 0 - success; 1 - unsupported version detected; 2 - NoClassDefFoundError; 3 - wrong events or failed report; -1 - others;
  */
 def runTestNGTest(ver) {
     try {
@@ -237,8 +237,9 @@ def runSuite(ver, String suiteFile, String protocol = "json", Closure<Boolean> i
                 scriptFile.absolutePath,
                 protocol, "" + receiver.port, suiteFile)
         if (result.exitValue == 0) {
-            // the exit value is also 0 when no test ran
-            return isExpected(receiver) ? 0 : 3
+            // the exit value is also 0 when no test ran, or when remote2_0 fails to write a report
+            def reportFailed = result.output.contains("Failed to write the report of suite")
+            return isExpected(receiver) && !reportFailed ? 0 : 3
         } else {
             def output = result.output
             // the second message is for a jar without version, such as the ones before 5.5

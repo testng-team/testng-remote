@@ -1,5 +1,6 @@
 package org.testng.remote.support;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -49,9 +50,19 @@ class RunningSuite2_0 {
 
   /** Writes the HTML report of the suite, as TestNG does. */
   void writeReport() throws Exception {
+    // A missing type or method is not a failed report: look them up outside the try.
+    Constructor<?> reporter = Engine2_0.type("reporters.SuiteHTMLReporter").getConstructor();
     Method onFinish =
         Engine2_0.type("ISuiteListener").getMethod("onFinish", Engine2_0.type("ISuite"));
-    Engine2_0.invoke(newInstance("reporters.SuiteHTMLReporter"), onFinish, m_suite);
+    String name = getName();
+    try {
+      Engine2_0.invoke(Engine2_0.newInstance(reporter), onFinish, m_suite);
+    } catch (Exception e) {
+      // A failed report must not stop the other suites.
+      // Tester.groovy looks for this line.
+      System.err.println("Failed to write the report of suite " + name);
+      e.printStackTrace(System.err);
+    }
   }
 
   Collection<Object> getInvokedMethods() throws Exception {
