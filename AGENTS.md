@@ -19,11 +19,14 @@ TestNG Remote runs TestNG in a JVM launched by an IDE (mainly the Eclipse plug-i
 
 # integration tests: runs many TestNG releases from Maven Central through remote-test
 ./mvnw -DskipIntTest=false clean install
+
+# integration tests for some TestNG versions only
+./mvnw -DskipIntTest=false -Dtestng.versions=6.0,7.13.0 clean install
 ```
 
 - The source and target level is 11. CI builds on JDK 11, plus a TestNG 8 job on JDK 21.
 - A `-Dtest` pattern that matches nothing still passes, so check the adapter's `Tests run` count.
-- Unit tests open localhost ports 1242-1244 and integration tests 12345, so don't run two builds at once.
+- Unit tests open localhost ports 1242-1244, so don't run two builds at once.
 - Integration tests run the dist jar cached in `~/.groovy/grapes`, which may be older than your build; clear `org.testng.testng-remote` there first. CI also copies `remote-test/src/test/resources/grapeConfig.xml` to `~/.groovy` and clears some `~/.m2` entries (see `ci.yml`). Ask before changing these home-directory files.
 
 ## Architecture
