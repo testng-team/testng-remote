@@ -6,6 +6,7 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.UnsupportedEncodingException;
@@ -24,17 +25,18 @@ public class StringMessageSender extends BaseMessageSender {
 
   @Override
   public void sendMessage(IMessage message) {
-    if (m_outStream == null) {
-      throw new IllegalStateException("Trying to send a message on a shutdown sender");
+    OutputStream out = outStreamFor(message);
+    if (out == null) {
+      return;
     }
     if (writer == null) {
       try {
         writer = new PrintWriter(new BufferedWriter(
-            new OutputStreamWriter(m_outStream, "UTF-8")), //$NON-NLS-1$
+            new OutputStreamWriter(out, "UTF-8")), //$NON-NLS-1$
             false /* autoflush */);
       } catch (UnsupportedEncodingException e1) {
         writer = new PrintWriter(new BufferedWriter(
-            new OutputStreamWriter(m_outStream)),
+            new OutputStreamWriter(out)),
             false /* autoflush */);
       }
     }
@@ -57,10 +59,17 @@ public class StringMessageSender extends BaseMessageSender {
       p("  word:[" + buf.toString() + "]");
     }
 
-    synchronized(m_outStream) {
+    synchronized(out) {
+      if (outStreamFor(message) == null) {
+        return;
+      }
       int ackCount = getAckCount();
       writer.println(msg);
       writer.flush();
+      // PrintWriter swallows IOException.
+      if (writer.checkError()) {
+        reportDropped(message);
+      }
       waitForAck(ackCount);
     }
   }
