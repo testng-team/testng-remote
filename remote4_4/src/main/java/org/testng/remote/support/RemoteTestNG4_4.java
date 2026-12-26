@@ -36,6 +36,20 @@ public class RemoteTestNG4_4 extends SuiteFileRemoteTestNG<XmlSuite> {
         "-configfailurepolicy");
   }
 
+  /** Refuses an unsupported option here, before the connection to the client. */
+  @Override
+  public void configure(TestNGArgs args) {
+    super.configure(args);
+    if (args.configFailurePolicy != null) {
+      try {
+        TestNG.class.getMethod("setConfigFailurePolicy", String.class);
+      } catch (NoSuchMethodException e) {
+        // before 5.13
+        throw TestNGArgs.unsupported("-configfailurepolicy");
+      }
+    }
+  }
+
   @Override
   protected int countTests(XmlSuite suite) {
     return suite.getTests().size();
@@ -103,12 +117,8 @@ public class RemoteTestNG4_4 extends SuiteFileRemoteTestNG<XmlSuite> {
       }
     }
     if (args.configFailurePolicy != null) {
-      try {
-        result.setConfigFailurePolicy(args.configFailurePolicy);
-      } catch (NoSuchMethodError e) {
-        // before 5.13
-        throw TestNGArgs.unsupported("-configfailurepolicy");
-      }
+      // configure() checked that this version has the method
+      result.setConfigFailurePolicy(args.configFailurePolicy);
     }
     setXmlSuites(result, suites);
     // Before 4.0, only this method exists.
