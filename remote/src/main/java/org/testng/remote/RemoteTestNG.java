@@ -38,6 +38,9 @@ public class RemoteTestNG {
     private static final String POM_PROPERTIES =
         "META-INF/maven/org.testng/testng/pom.properties";
 
+    /** The oldest version that has an adapter. */
+    private static final Version OLDEST_VERSION = new Version(4, 4, 7);
+
     private static boolean m_debug;
 
     public static void main(String[] args) throws ParameterException {
@@ -136,8 +139,23 @@ public class RemoteTestNG {
         return strVer.contains("DEV-SNAPSHOT") ? new Version(6, 12, 0) : null;
       }
 
+      // TestNG had no version in its jar before 5.5, and in some later releases.
+      if (hasClass("org.testng.TestNGCommandLineArgs") && !hasClass("org.testng.CommandLineArgs")) {
+        p("the version of TestNG is unknown, but it is older than 5.13");
+        return OLDEST_VERSION;
+      }
+
       throw new RuntimeException("Can't recognize the TestNG version on classpath."
           + " Please make sure that there's a supported TestNG version (aka. >= 6.0.0) on your project.");
+    }
+
+    private static boolean hasClass(String name) {
+      try {
+        Class.forName(name, false, RemoteTestNG.class.getClassLoader());
+        return true;
+      } catch (ClassNotFoundException | LinkageError e) {
+        return false;
+      }
     }
 
     private static boolean isUnreleased(String strVer) {

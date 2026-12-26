@@ -68,7 +68,7 @@ jobs:
         run: ./mvnw -B -Ptestng8 -pl remote7_13 -am verify
 
   testng5:
-    name: TestNG 5.14 on a recent JDK
+    name: TestNG 4 and 5 on a recent JDK
     runs-on: ubuntu-22.04
 
     steps:
@@ -86,4 +86,4 @@ jobs:
           cp -f remote-test/src/test/resources/grapeConfig.xml ~/.groovy
           # same workaround as in the build job
           rm -rf ~/.m2/repository/org/osgi ~/.m2/repository/junit/junit ~/.m2/repository/com/google/inject/guice
-          ./mvnw -B -e -DskipTests -DskipIntTest=false -Dtestng.versions=5.14.1,5.14.2,5.14.4,5.14.6,5.14.7,5.14.9,5.14.10 install
+          ./mvnw -B -e -DskipTests -DskipIntTest=false -Dtestng.versions=4.4.7,5.1,5.5,5.11,5.12.1,5.13,5.13.1,5.14,5.14.1,5.14.2,5.14.4,5.14.6,5.14.7,5.14.9,5.14.10 install

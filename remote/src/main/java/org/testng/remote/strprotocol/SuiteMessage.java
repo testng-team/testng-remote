@@ -37,9 +37,14 @@ public class SuiteMessage implements IStringMessage {
 
   public SuiteMessage(final ISuite suite, final boolean startSuiteRun) {
     m_suiteName = suite.getName();
-    m_testMethodCount =suite.getAllInvokedMethods().size();
+    m_testMethodCount = countInvokedMethods(suite);
     m_startSuite = startSuiteRun;
-    Collection<ITestNGMethod> excludedMethods = suite.getExcludedMethods();
+    Collection<ITestNGMethod> excludedMethods = null;
+    try {
+      excludedMethods = suite.getExcludedMethods();
+    } catch (NoSuchMethodError e) {
+      // for testng version < 4.6
+    }
     if (excludedMethods != null && excludedMethods.size() > 0) {
       m_excludedMethods = new ArrayList<>();
       m_descriptions = new HashMap<>();
@@ -48,6 +53,15 @@ public class SuiteMessage implements IStringMessage {
         m_excludedMethods.add(methodName);
         if (m.getDescription() != null) m_descriptions.put(methodName, m.getDescription());
       }
+    }
+  }
+
+  private static int countInvokedMethods(ISuite suite) {
+    try {
+      return suite.getAllInvokedMethods().size();
+    } catch (NoSuchMethodError e) {
+      // for testng version < 5.13
+      return suite.getInvokedMethods().size();
     }
   }
 

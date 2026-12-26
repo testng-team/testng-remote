@@ -14,7 +14,7 @@ def isAccepted(List<String> lines) {
 }
 
 def valid = [
-        '{"type":1,"data":{"testMethodCount":3}}',
+        '{"type":1,"data":{"suiteCount":1,"testCount":1}}',
         suite(true), test(true),
         result(1016, "testPass"), result(1001, "testPass"),
         result(1016, "testFail"), result(1002, "testFail"),
@@ -63,6 +63,9 @@ malformed.each { name, line ->
 }
 
 assert !isAccepted([])
+assert !isAccepted(valid.drop(1))
+assert !isAccepted(['{"type":1,"data":{"suiteCount":1,"testCount":0}}'] + valid.drop(1))
+assert !isAccepted(['{"type":1,"data":{"suiteCount":1}}'] + valid.drop(1))
 assert !isAccepted(valid - result(1003, "testSkip"))
 assert !isAccepted(valid + last)
 assert !isAccepted(valid.reverse())
