@@ -24,14 +24,6 @@ class IdeSource implements Closeable {
         receiver = type.getConstructor(String, int).newInstance("localhost", port)
     }
 
-    /**
-     * With the string protocol, the receiver always gives 0 suites and 0 tests, for all versions of TestNG: GenericMessage
-     * puts no delimiter between the name of a count and its value.
-     */
-    boolean hasCounts() {
-        return protocol != "string"
-    }
-
     List<Map> receive() {
         call(receiver, "initReceiver")
         List<Map> messages = []

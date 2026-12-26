@@ -53,8 +53,10 @@ public class GenericMessage implements IStringMessage {
     StringBuffer buf = new StringBuffer();
 
     buf.append(getType().getValue());
-    buf.append(MessageHelper.DELIMITER).append("testCount").append(getTestCount())
-        .append(MessageHelper.DELIMITER).append("suiteCount").append(getSuiteCount());
+    buf.append(MessageHelper.DELIMITER).append("testCount")
+        .append(MessageHelper.DELIMITER).append(getTestCount())
+        .append(MessageHelper.DELIMITER).append("suiteCount")
+        .append(MessageHelper.DELIMITER).append(getSuiteCount());
 
     return buf.toString();
   }

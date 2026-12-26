@@ -71,8 +71,7 @@ TestNG 2.0, 2.1, 4.0, 4.4.7, 5.1, 5.5, 5.12.1 and 5.14 also run a second suite, 
 `DetailedMessages.groovy` checks the content of all their messages: counters, parameters, repeated invocations, configuration methods and excluded methods.
 
 TestNG 2.0, 4.0 and 7.13.0 also run the first suite with the object and string protocols. `IdeSource.groovy` receives
-the messages with the classes of testng-remote, as an IDE does. With the string protocol, the receiver always gives 0
-suites and 0 tests, for all versions of TestNG, so the test expects these numbers.
+the messages with the classes of testng-remote, as an IDE does.
 
 `EventReceiverTest.groovy` and `ArchivedVersionsTest.groovy` run first. They check that malformed messages make a version
 fail, and only this one, and that a download with a wrong checksum leaves no file.

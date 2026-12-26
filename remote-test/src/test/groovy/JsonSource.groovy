@@ -14,10 +14,6 @@ class JsonSource implements Closeable {
         return server.localPort
     }
 
-    boolean hasCounts() {
-        return true
-    }
-
     List<Map> receive() {
         def messages = []
         server.accept().withCloseable { socket ->
