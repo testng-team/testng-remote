@@ -177,6 +177,31 @@ public class RemoteTestNGVersionTest {
     }
   }
 
+  @Test
+  public void readsTheManifestWhenThePomIsMalformed() throws Exception {
+    assertDetectedWithForeignVersion("6.8.0", "6.14.3",
+        Map.of(POM, "version=\\uZZZZ\n".getBytes(StandardCharsets.ISO_8859_1),
+            MANIFEST, manifest("Specification-Title: testng", "Specification-Version: 6.8")));
+  }
+
+  @Test
+  public void usesTheForeignVersionWhenTheMetadataIsUnreadable() throws Exception {
+    assertDetectedWithForeignVersion("6.14.3", "6.14.3",
+        Map.of(POM, "version=\\uZZZZ\n".getBytes(StandardCharsets.ISO_8859_1)));
+  }
+
+  @Test
+  public void ignoresMetadataFromAClassPathEntry() throws Exception {
+    Path other = Files.createTempFile("other", ".jar");
+    try {
+      writeJar(other, Map.of(POM, "version=6.9.10\n".getBytes(StandardCharsets.ISO_8859_1)));
+      assertDetectedWithForeignVersion("6.8.0", "6.8",
+          Map.of(MANIFEST, manifest("Class-Path: " + other.getFileName())));
+    } finally {
+      Files.deleteIfExists(other);
+    }
+  }
+
   // TestNG.class comes from a jar with the metadata, Version from another jar.
   private static void assertDetectedWithForeignVersion(String expected, String version,
       Map<String, byte[]> metadata) throws Exception {
