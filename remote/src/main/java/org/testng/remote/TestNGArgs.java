@@ -4,171 +4,175 @@ import com.beust.jcommander.JCommander;
 import com.beust.jcommander.Parameter;
 import com.beust.jcommander.ParameterDescription;
 
-import org.testng.CommandLineArgs;
 import org.testng.TestNGException;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
  * The command line options of all the TestNG versions that this project supports.
  *
- * <p>Since 7.13.0, {@link CommandLineArgs} has no JCommander annotations, so JCommander cannot fill
- * it. JCommander fills this class instead, and {@link #toCommandLineArgs()} copies the values. Each
- * field has the name of the field to set in {@link CommandLineArgs}.
+ * <p>Since 7.13.0, <code>org.testng.CommandLineArgs</code> has no JCommander annotations, and TestNG
+ * 9.0 removes the class. So JCommander fills this class instead, and each adapter configures TestNG
+ * from it. This class must not name <code>CommandLineArgs</code>: JCommander reads its members by
+ * reflection, which fails when a type is missing.
+ *
+ * <p>Each field has the name of the field of <code>CommandLineArgs</code>, for {@link
+ * CommandLineArgsFactory}.
  *
  * <p>This class copies the option list of TestNG, so someone must maintain it: when a TestNG version
- * adds an option to {@link CommandLineArgs}, add it here too. <code>TestNGArgs7_9Test</code> fails
- * when an option is missing for a TestNG version that the build uses.
+ * adds an option, add it here too, and in the adapter for that version. <code>TestNGArgs7_9Test</code>
+ * and <code>RemoteTestNG7_13ConfigureTest</code> fail when an option is missing for a TestNG version
+ * that the build uses.
  */
-class TestNGArgs {
+public class TestNGArgs {
 
   @Parameter
-  private List<String> suiteFiles = new ArrayList<>();
+  public List<String> suiteFiles = new ArrayList<>();
 
   // TestNG 7.10.0 removed the next three options from CommandLineArgs. RemoteTestNG reads them here.
   @Parameter(names = "-debug", hidden = true)
-  boolean debug;
+  public boolean debug;
 
   @Parameter(names = "-host", hidden = true)
-  String host;
+  public String host;
 
   @Parameter(names = "-port", hidden = true)
-  Integer port;
+  public Integer port;
 
   @Parameter(names = {"-log", "-verbose"})
-  private Integer verbose;
+  public Integer verbose;
 
   @Parameter(names = "-groups")
-  private String groups;
+  public String groups;
 
   @Parameter(names = "-excludegroups")
-  private String excludedGroups;
+  public String excludedGroups;
 
   @Parameter(names = "-d")
-  private String outputDirectory;
+  public String outputDirectory;
 
   @Parameter(names = "-junit")
-  private Boolean junit = false;
+  public Boolean junit = false;
 
   @Parameter(names = "-mixed")
-  private Boolean mixed = false;
+  public Boolean mixed = false;
 
   @Parameter(names = "-listener")
-  private String listener;
+  public String listener;
 
   @Parameter(names = "-listenercomparator")
-  private String listenerComparator;
+  public String listenerComparator;
 
   @Parameter(names = "-listenerfactory")
-  private String listenerFactory;
+  public String listenerFactory;
 
   @Parameter(names = "-methodselectors")
-  private String methodSelectors;
+  public String methodSelectors;
 
   @Parameter(names = "-objectfactory")
-  private String objectFactory;
+  public String objectFactory;
 
   @Parameter(names = "-parallel")
-  private String parallelMode;
+  public String parallelMode;
 
   @Parameter(names = "-configfailurepolicy")
-  private String configFailurePolicy;
+  public String configFailurePolicy;
 
   @Parameter(names = "-threadcount")
-  private Integer threadCount;
+  public Integer threadCount;
 
   @Parameter(names = "-dataproviderthreadcount")
-  private Integer dataProviderThreadCount;
+  public Integer dataProviderThreadCount;
 
   @Parameter(names = "-suitename")
-  private String suiteName;
+  public String suiteName;
 
   @Parameter(names = "-testname")
-  private String testName;
+  public String testName;
 
   @Parameter(names = "-reporter")
-  private String reporter;
+  public String reporter;
 
   @Parameter(names = "-usedefaultlisteners")
-  private String useDefaultListeners;
+  public String useDefaultListeners;
 
   @Parameter(names = "-skipfailedinvocationcounts")
-  private Boolean skipFailedInvocationCounts = false;
+  public Boolean skipFailedInvocationCounts = false;
 
   @Parameter(names = "-testclass")
-  private String testClass;
+  public String testClass;
 
   @Parameter(names = "-testpackages")
-  private String testPackages;
+  public String testPackages;
 
   @Parameter(names = "-testnames")
-  private String testNames;
+  public String testNames;
 
   @Parameter(names = "-ignoreMissedTestNames")
-  private Boolean ignoreMissedTestNames = false;
+  public Boolean ignoreMissedTestNames = false;
 
   @Parameter(names = "-testjar")
-  private String testJar;
+  public String testJar;
 
   @Parameter(names = "-xmlpathinjar")
-  private String xmlPathInJar;
+  public String xmlPathInJar;
 
   @Parameter(names = {"-testrunfactory", "-testRunFactory"})
-  private String testRunnerFactory;
+  public String testRunnerFactory;
 
   @Parameter(names = "-methods")
-  private List<String> commandLineMethods = new ArrayList<>();
+  public List<String> commandLineMethods = new ArrayList<>();
 
   @Parameter(names = "-suitethreadpoolsize")
-  private Integer suiteThreadPoolSize;
+  public Integer suiteThreadPoolSize;
 
   @Parameter(names = "-randomizesuites")
-  private Boolean randomizeSuites = false;
+  public Boolean randomizeSuites = false;
 
   // The flag turns this off, so the default is true.
   @Parameter(names = "-alwaysrunlisteners")
-  private Boolean alwaysRunListeners = true;
+  public Boolean alwaysRunListeners = true;
 
   @Parameter(names = "-threadpoolfactoryclass")
-  private String threadPoolFactoryClass;
+  public String threadPoolFactoryClass;
 
   @Parameter(names = "-dependencyinjectorfactory")
-  private String dependencyInjectorFactoryClass;
+  public String dependencyInjectorFactoryClass;
 
   @Parameter(names = "-failwheneverythingskipped")
-  private Boolean failIfAllTestsSkipped = false;
+  public Boolean failIfAllTestsSkipped = false;
 
   @Parameter(names = "-spilistenerstoskip")
-  private String spiListenersToSkip;
+  public String spiListenersToSkip;
 
   @Parameter(names = "-overrideincludedmethods")
-  private Boolean overrideIncludedMethods = false;
+  public Boolean overrideIncludedMethods = false;
 
   @Parameter(names = "-includeAllDataDrivenTestsWhenSkipping")
-  private Boolean includeAllDataDrivenTestsWhenSkipping = false;
+  public Boolean includeAllDataDrivenTestsWhenSkipping = false;
 
   @Parameter(names = "-emptydataproviderbehavior")
-  private String emptyDataProviderBehavior;
+  public String emptyDataProviderBehavior;
 
   @Parameter(names = "-propagateDataProviderFailureAsTestFailure")
-  private Boolean propagateDataProviderFailureAsTestFailure = false;
+  public Boolean propagateDataProviderFailureAsTestFailure = false;
 
   @Parameter(names = "-generateResultsPerSuite")
-  private Boolean generateResultsPerSuite = false;
+  public Boolean generateResultsPerSuite = false;
 
   @Parameter(names = "-shareThreadPoolForDataProviders")
-  private Boolean shareThreadPoolForDataProviders = false;
+  public Boolean shareThreadPoolForDataProviders = false;
 
   @Parameter(names = "-useGlobalThreadPool")
-  private Boolean useGlobalThreadPool = false;
+  public Boolean useGlobalThreadPool = false;
 
   @Parameter(names = "-master")
-  private String master;
+  public String master;
 
   @Parameter(names = "-slave")
-  private String slave;
+  public String slave;
 
   private JCommander m_commander;
 
@@ -183,46 +187,46 @@ class TestNGArgs {
   }
 
   /**
-   * Copies the options that the command line gives. The others keep the default value of the TestNG
-   * version in use.
+   * Tells whether the command line gives an option.
    *
-   * @throws TestNGException if this TestNG version does not have one of the options
+   * @param option one of the names of the option, such as <code>-groups</code>
    */
-  CommandLineArgs toCommandLineArgs() {
-    CommandLineArgs result = new CommandLineArgs();
-    result.suiteFiles = suiteFiles;
+  public boolean isGiven(String option) {
+    for (ParameterDescription description : givenOptions()) {
+      if (Arrays.asList(description.getParameter().names()).contains(option)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Returns the options of TestNG that the command line gives. */
+  List<ParameterDescription> givenOptions() {
+    List<ParameterDescription> result = new ArrayList<>();
     for (ParameterDescription option : m_commander.getParameters()) {
-      if (option.isAssigned() && option.getObject() == this && !isReadByRemoteTestNG(option)) {
-        copy(option, result);
+      if (option.isAssigned() && option.getObject() == this) {
+        result.add(option);
       }
     }
     return result;
   }
 
-  private static boolean isReadByRemoteTestNG(ParameterDescription option) {
-    String name = option.getParameterized().getName();
-    return "debug".equals(name) || "host".equals(name) || "port".equals(name);
-  }
-
-  private static void copy(ParameterDescription option, CommandLineArgs target) {
-    Object value = option.getParameterized().get(option.getObject());
-    try {
-      Field field = CommandLineArgs.class.getField(option.getParameterized().getName());
-      field.set(target, field.getType().isEnum() ? toEnum(field.getType(), option, value) : value);
-    } catch (NoSuchFieldException e) {
-      throw new TestNGException(
-          "This version of TestNG does not support the option " + option.getLongestName());
-    } catch (IllegalAccessException e) {
-      throw new TestNGException("Cannot set the option " + option.getLongestName(), e);
-    }
-  }
-
-  private static Object toEnum(Class<?> type, ParameterDescription option, Object value) {
-    for (Object constant : type.getEnumConstants()) {
-      if (((Enum<?>) constant).name().equalsIgnoreCase(value.toString())) {
+  /**
+   * Converts the value of an option, whatever its case.
+   *
+   * @throws TestNGException if the type has no such constant
+   */
+  public static <E> E toEnum(Class<E> type, String option, String value) {
+    for (E constant : type.getEnumConstants()) {
+      if (((Enum<?>) constant).name().equalsIgnoreCase(value)) {
         return constant;
       }
     }
-    throw new TestNGException("Invalid value for the option " + option.getLongestName() + ": " + value);
+    throw new TestNGException("Invalid value for the option " + option + ": " + value);
+  }
+
+  /** Returns the error for an option that the TestNG version in use does not have. */
+  public static TestNGException unsupported(String option) {
+    return new TestNGException("This version of TestNG does not support the option " + option);
   }
 }
