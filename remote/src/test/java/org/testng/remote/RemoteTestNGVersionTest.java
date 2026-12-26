@@ -93,7 +93,13 @@ public class RemoteTestNGVersionTest {
   @Test
   public void scansTheClasspathWhenTheForeignVersionIsUnparsable() throws Exception {
     // 6.5.1 comes from the pom.properties of the jar on the test classpath.
-    assertDetectedWithForeignVersion("6.5.1", "[WORKING]", Map.of());
+    assertDetectedWithForeignVersion("6.5.1", "unspecified", Map.of());
+  }
+
+  @Test
+  public void ignoresOtherJarsForASplitUnreleasedBuild() throws Exception {
+    assertDetectedWithForeignVersion("null", "[WORKING]", Map.of());
+    assertDetectedWithForeignVersion("6.12.0", "DEV-SNAPSHOT", Map.of());
   }
 
   @Test

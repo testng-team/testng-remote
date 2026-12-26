@@ -114,7 +114,7 @@ public class RemoteTestNG {
           ver = toVersionOrNull(strVer);
         }
         // Another jar cannot give the version of an unreleased TestNG; its resource folders can.
-        boolean skipJars = !isForeign && isUnreleased(strVer) && getLocation(TestNG.class) != null;
+        boolean skipJars = isUnreleased(strVer) && getLocation(TestNG.class) != null;
         if (ver == null) {
           ver = parseVersionFromPom(skipJars);
         }
@@ -231,7 +231,10 @@ public class RemoteTestNG {
       Version ver = null;
       while (resources.hasMoreElements()) {
         URL url = resources.nextElement();
-        if (ver == null && !(skipJars && isInJar(url))) {
+        if (skipJars && isInJar(url)) {
+          p("ignoring jar metadata for an unreleased TestNG: " + url);
+        }
+        else if (ver == null) {
           ver = parseVersionFromPom(url);
         }
         else {
@@ -270,7 +273,11 @@ public class RemoteTestNG {
       Enumeration<URL> resources = cl.getResources("META-INF/MANIFEST.MF");
       while (resources.hasMoreElements()) {
         URL url = resources.nextElement();
-        Version ver = skipJars && isInJar(url) ? null : parseVersionFromManifest(url, false);
+        if (skipJars && isInJar(url)) {
+          p("ignoring jar metadata for an unreleased TestNG: " + url);
+          continue;
+        }
+        Version ver = parseVersionFromManifest(url, false);
         if (ver != null) {
           return ver;
         }
