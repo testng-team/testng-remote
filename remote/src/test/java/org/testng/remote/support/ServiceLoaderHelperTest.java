@@ -60,9 +60,22 @@ public class ServiceLoaderHelperTest {
     assertPicked("High", List.of(BROKEN, High.class.getName()), List.of("not a class name"));
   }
 
-  // Launches RemoteTestNG with one jar per provider list, as an IDE would with -classpath.
+  @Test
+  public void fallbackScanSaysWhenAnAdapterFailedToLoad() throws Exception {
+    String output = launch(List.of(BROKEN));
+    Assert.assertTrue(output.contains("at least one failed to load"), output);
+    Assert.assertTrue(output.contains("Caused by: java.lang.ClassNotFoundException"), output);
+  }
+
   @SafeVarargs
   private static void assertPicked(String expected, List<String>... jars) throws Exception {
+    String output = launch(jars);
+    Assert.assertTrue(output.contains("picked " + expected), output);
+  }
+
+  // Launches RemoteTestNG with one jar per provider list, as an IDE would with -classpath.
+  @SafeVarargs
+  private static String launch(List<String>... jars) throws Exception {
     // The space checks that the scan copes with encoded URLs.
     Path dir = Files.createTempDirectory("with space");
     List<Path> created = new ArrayList<>();
@@ -88,8 +101,7 @@ public class ServiceLoaderHelperTest {
       process.destroyForcibly();
 
       Assert.assertTrue(exited);
-      String output = Files.readString(log);
-      Assert.assertTrue(output.contains("picked " + expected), output);
+      return Files.readString(log);
     } finally {
       for (Path p : created) {
         Files.deleteIfExists(p);

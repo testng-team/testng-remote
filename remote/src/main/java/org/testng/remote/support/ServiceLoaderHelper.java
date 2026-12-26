@@ -60,6 +60,7 @@ public final class ServiceLoaderHelper {
   public static RemoteTestNGFactory getFirstQuietly(Version version) {
     ClassLoader cl = RemoteTestNGFactory.class.getClassLoader();
     List<String> names = new ArrayList<>();
+    Throwable failure = null;
     try {
       for (URL url : Collections.list(
           cl.getResources("META-INF/services/" + RemoteTestNGFactory.class.getName()))) {
@@ -71,10 +72,12 @@ public final class ServiceLoaderHelper {
           }
         } catch (IOException | ServiceConfigurationError ex) {
           skip(url.toString(), ex);
+          failure = ex;
         }
       }
     } catch (IOException ex) {
       skip("the services files", ex);
+      failure = ex;
     }
 
     List<RemoteTestNGFactory> factories = new ArrayList<>();
@@ -87,10 +90,15 @@ public final class ServiceLoaderHelper {
         }
       } catch (Exception | LinkageError ex) {
         skip(name, ex);
+        failure = ex;
       }
     }
 
     if (factories.isEmpty()) {
+      if (failure != null) {
+        throw new TestNGException("No loadable adapter accepts TestNG version " + version
+            + "; at least one failed to load", failure);
+      }
       throw new TestNGException(version + " is not a supported TestNG version");
     }
     return Collections.max(factories, Comparator.comparingInt(RemoteTestNGFactory::getOrder));
