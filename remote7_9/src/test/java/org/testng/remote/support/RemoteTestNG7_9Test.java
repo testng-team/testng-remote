@@ -18,13 +18,16 @@ import org.testng.xml.XmlSuite;
 import org.testng.xml.XmlTest;
 
 import test.remote.MessageServer;
+import test.remote.sample.AnnotatedRescuedFailureSample;
 import test.remote.sample.ExcludedMethodSample;
 import test.remote.sample.FailingConfigurationSample;
 import test.remote.sample.ParallelSample;
 import test.remote.sample.PassingSample;
 import test.remote.sample.RescuedFailureSample;
+import test.remote.sample.RescuingConfigurationListener;
 import test.remote.sample.RescuingListener;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -133,34 +136,61 @@ public class RemoteTestNG7_9Test {
   @DataProvider
   public Object[][] listenerRegistrations() {
     String listener = RescuingListener.class.getName();
+    List<Integer> rescued = Arrays.asList(ITestResult.STARTED, ITestResult.SUCCESS);
+    List<String> none = Collections.emptyList();
+    Class<?> failing = RescuedFailureSample.class;
     return new Object[][] {
-      {"", Arrays.asList("-listener", listener)},
-      {"<listeners><listener class-name='" + listener + "'/></listeners>", Collections.emptyList()},
+      {"-listener", failing, "", Arrays.asList("-listener", listener), null, rescued},
+      {"suite XML", failing, listenersXml(listener), none, null, rescued},
+      {"@Listeners", AnnotatedRescuedFailureSample.class, "", none, null, rescued},
+      {"ServiceLoader", failing, "", none, listener, rescued},
+      // No result for the configuration, which did not fail after all.
+      {"configuration", FailingConfigurationSample.class,
+          listenersXml(RescuingConfigurationListener.class.getName()), none, null,
+          Arrays.asList(ITestResult.STARTED, ITestResult.SKIP)},
     };
+  }
+
+  private static String listenersXml(String listener) {
+    return "<listeners><listener class-name='" + listener + "'/></listeners>";
   }
 
   // Needs a new JVM: TestNG reads the listener order settings only once.
   @Test(timeOut = 60_000, dataProvider = "listenerRegistrations")
-  public void reportsTheStatusThatAUserListenerSets(String listenersXml, List<String> options)
+  public void reportsTheStatusThatAUserListenerSets(String registration, Class<?> sample,
+      String listenersXml, List<String> options, String service, List<Integer> expected)
       throws Exception {
     // Set in the 7.4 and 7.5 runs, whose releases belong to an older adapter.
     if (System.getProperty("testng.routed.here") != null) {
       throw new SkipException("RemoteTestNG rejects this release without the older adapters");
     }
-    Path suite = Files.createTempFile("suite", ".xml");
+    Path directory = Files.createTempDirectory("listener");
+    Path suite = directory.resolve("suite.xml");
+    Path output = directory.resolve("output.log");
     Files.writeString(suite, "<suite name='suite'>" + listenersXml + "<test name='test'><classes>"
-        + "<class name='" + RescuedFailureSample.class.getName() + "'/></classes></test></suite>");
+        + "<class name='" + sample.getName() + "'/></classes></test></suite>");
+    Path services = directory.resolve("META-INF/services/org.testng.ITestNGListener");
+    String classPath = System.getProperty("java.class.path");
+    if (service != null) {
+      Files.createDirectories(services.getParent());
+      Files.writeString(services, service);
+      classPath += File.pathSeparator + directory;
+    }
     Process process = null;
     try (MessageServer server = new MessageServer()) {
       List<String> command = new ArrayList<>(Arrays.asList(
           Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-          "-cp", System.getProperty("java.class.path"),
+          "-cp", classPath,
           RemoteTestNG.class.getName(),
           "-serport", String.valueOf(server.getPort()), "-protocol", "json",
           "-usedefaultlisteners", "false"));
       command.addAll(options);
       command.add(suite.toString());
-      process = new ProcessBuilder(command).inheritIO().start();
+      // Surefire talks to this JVM through stdout, so keep the child off it.
+      process = new ProcessBuilder(command)
+          .redirectErrorStream(true)
+          .redirectOutput(output.toFile())
+          .start();
 
       List<Integer> results = new ArrayList<>();
       for (IMessage message : server.receiveAll(MessageServer.Protocol.JSON)) {
@@ -169,12 +199,17 @@ public class RemoteTestNG7_9Test {
         }
       }
 
-      Assert.assertEquals(results, Arrays.asList(ITestResult.STARTED, ITestResult.SUCCESS));
+      Assert.assertEquals(results, expected, Files.readString(output));
     } finally {
       if (process != null) {
-        process.destroy();
+        process.destroyForcibly();
+        process.waitFor(5, TimeUnit.SECONDS);
       }
-      Files.delete(suite);
+      for (Path path : Arrays.asList(
+          services, services.getParent(), services.getParent().getParent(),
+          output, suite, directory)) {
+        Files.deleteIfExists(path);
+      }
     }
   }
 
