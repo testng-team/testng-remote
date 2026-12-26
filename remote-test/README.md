@@ -22,6 +22,15 @@ cd testng-remote/remote-test
 mvn -e -DskipIntTest=false test
 ```
 
+Each version runs a suite with one test that passes, one that fails and one that is skipped. The version passes only if
+the client receives the expected events. The exit code is not enough: it is also 0 when TestNG runs no test.
+
+To test only some versions:
+
+```bash
+mvn -e -DskipIntTest=false -Dtestng.versions=6.0,7.13.0 test
+```
+
 ## Trouble shooting
 
 * General error during conversion: Error grabbing Grapes -- \[download failed: org.testng\#testng;6.8.3!testng.jar\]

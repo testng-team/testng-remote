@@ -1,5 +1,4 @@
-<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd" >
-  
+<!-- No DOCTYPE: with one, some TestNG versions download the DTD from testng.org. -->
 <suite name="Remote" verbose="0">
 
   <test name="RemoteTest">
