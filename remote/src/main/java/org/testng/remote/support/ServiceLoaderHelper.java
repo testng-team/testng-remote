@@ -71,41 +71,48 @@ public final class ServiceLoaderHelper {
             // noop
           }
         } catch (IOException | ServiceConfigurationError ex) {
-          skip(url.toString(), ex);
+          report("using the entries read before the error in " + url, ex);
           failure = ex;
         }
       }
     } catch (IOException ex) {
-      skip("the services files", ex);
+      report("cannot list the services files", ex);
       failure = ex;
     }
 
-    List<RemoteTestNGFactory> factories = new ArrayList<>();
+    RemoteTestNGFactory best = null;
+    int bestOrder = 0;
     for (String name : names) {
       try {
-        Class<?> c = Class.forName(name, false, cl);
-        RemoteTestNGFactory factory = (RemoteTestNGFactory) c.newInstance();
+        // Check the type first, so no other class gets constructed.
+        RemoteTestNGFactory factory = Class.forName(name, false, cl)
+            .asSubclass(RemoteTestNGFactory.class)
+            .newInstance();
         if (factory.accept(version)) {
-          factories.add(factory);
+          int order = factory.getOrder();
+          if (best == null || order > bestOrder) {
+            best = factory;
+            bestOrder = order;
+          }
         }
-      } catch (Exception | LinkageError ex) {
-        skip(name, ex);
+      } catch (Exception | LinkageError | ServiceConfigurationError | AssertionError ex) {
+        report("skipping " + name, ex);
         failure = ex;
       }
     }
 
-    if (factories.isEmpty()) {
+    if (best == null) {
       if (failure != null) {
         throw new TestNGException("No loadable adapter accepts TestNG version " + version
             + "; at least one failed to load", failure);
       }
       throw new TestNGException(version + " is not a supported TestNG version");
     }
-    return Collections.max(factories, Comparator.comparingInt(RemoteTestNGFactory::getOrder));
+    return best;
   }
 
-  private static void skip(String what, Throwable cause) {
-    System.err.println("[ServiceLoaderHelper] skipping " + what + ": " + cause);
+  private static void report(String what, Throwable cause) {
+    System.err.println("[ServiceLoaderHelper] " + what + ": " + cause);
     if (RemoteTestNG.isDebug()) {
       cause.printStackTrace();
     }

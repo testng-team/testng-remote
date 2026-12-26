@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.ServiceConfigurationError;
 import java.util.concurrent.TimeUnit;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
@@ -48,6 +49,25 @@ public class ServiceLoaderHelperTest {
     }
   }
 
+  public static class ThrowsOnCreation extends Low {
+    public ThrowsOnCreation() {
+      throw new ServiceConfigurationError("expected by the test");
+    }
+  }
+
+  public static class ThrowsOnOrder extends Low {
+    @Override
+    public int getOrder() {
+      throw new IllegalStateException("expected by the test");
+    }
+  }
+
+  public static class NotAFactory {
+    public NotAFactory() {
+      System.out.println("NotAFactory was created");
+    }
+  }
+
   // A broken provider makes ServiceLoader throw, so these reach the fallback scan.
 
   @Test
@@ -65,6 +85,31 @@ public class ServiceLoaderHelperTest {
     String output = launch(List.of(BROKEN));
     Assert.assertTrue(output.contains("at least one failed to load"), output);
     Assert.assertTrue(output.contains("Caused by: java.lang.ClassNotFoundException"), output);
+  }
+
+  @Test
+  public void fallbackScanSkipsAProviderThatThrowsAnError() throws Exception {
+    assertPicked("High",
+        List.of(BROKEN, ThrowsOnCreation.class.getName(), High.class.getName()));
+  }
+
+  @Test
+  public void fallbackScanSkipsAProviderWhoseOrderThrows() throws Exception {
+    assertPicked("High", List.of(BROKEN, ThrowsOnOrder.class.getName(), High.class.getName()));
+  }
+
+  @Test
+  public void fallbackScanDoesNotCreateWhatIsNotAFactory() throws Exception {
+    String output = launch(List.of(BROKEN, NotAFactory.class.getName(), High.class.getName()));
+    Assert.assertTrue(output.contains("picked High"), output);
+    Assert.assertFalse(output.contains("NotAFactory was created"), output);
+  }
+
+  @Test
+  public void fallbackScanKeepsTheEntriesBeforeABadLine() throws Exception {
+    String output = launch(List.of(High.class.getName(), "not a class name"));
+    Assert.assertTrue(output.contains("picked High"), output);
+    Assert.assertTrue(output.contains("using the entries read before the error"), output);
   }
 
   @SafeVarargs
