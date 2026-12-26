@@ -227,6 +227,24 @@ public class RemoteTestNGVersionTest {
   }
 
   // TestNG.class comes from a jar with the metadata, Version from another jar.
+  @Test
+  public void detectsAndRunsWithoutThePackageOrgTestng() throws Exception {
+    // TestNG 2.0 and 2.1
+    Path jar = Files.createTempFile("testng-2.0", ".jar");
+    try {
+      writeJar(jar, Map.of("com/beust/testng/TestNG.class",
+          classBytes("com.beust.testng", "TestNG", "")));
+      try (URLClassLoader loader = mixedClassLoader(codeSource(TestNG.class),
+          jar.toUri().toURL())) {
+        assertDetected("2.0.0", loader);
+        ((Runnable) Class.forName(MessagesWithoutTestNG.class.getName(), true, loader)
+            .getConstructor().newInstance()).run();
+      }
+    } finally {
+      Files.deleteIfExists(jar);
+    }
+  }
+
   private static void assertDetectedWithForeignVersion(String expected, String version,
       Map<String, byte[]> metadata) throws Exception {
     Path versionJar = Files.createTempFile("version", ".jar");
@@ -340,21 +358,28 @@ public class RemoteTestNGVersionTest {
 
   // org.testng.internal.Version declaring the given VERSION.
   private static byte[] versionClassBytes(String version) throws IOException {
-    Path dir = Files.createTempDirectory("version");
-    Path source = dir.resolve("Version.java");
-    Path compiled = dir.resolve("org/testng/internal/Version.class");
+    return classBytes("org.testng.internal", "Version",
+        "public static final String VERSION = \"" + version + "\";");
+  }
+
+  private static byte[] classBytes(String packageName, String name, String body)
+      throws IOException {
+    Path dir = Files.createTempDirectory("classes");
+    Path source = dir.resolve(name + ".java");
+    Path compiled = dir.resolve(packageName.replace('.', '/')).resolve(name + ".class");
     try {
-      Files.writeString(source, "package org.testng.internal; public class Version {"
-          + " public static final String VERSION = \"" + version + "\"; }");
+      Files.writeString(source,
+          "package " + packageName + "; public class " + name + " { " + body + " }");
       int status = ToolProvider.getSystemJavaCompiler()
           .run(null, null, null, "-d", dir.toString(), source.toString());
       Assert.assertEquals(status, 0);
       return Files.readAllBytes(compiled);
     } finally {
-      for (Path p : List.of(compiled, compiled.getParent(), dir.resolve("org/testng"),
-          dir.resolve("org"), source, dir)) {
+      Files.deleteIfExists(source);
+      for (Path p = compiled; !p.equals(dir); p = p.getParent()) {
         Files.deleteIfExists(p);
       }
+      Files.deleteIfExists(dir);
     }
   }
 }

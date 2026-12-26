@@ -45,6 +45,7 @@
         <module>remote6_5</module>
         <module>remote6_0</module>
         <module>remote4_4</module>
+        <module>remote2_0</module>
         <module>dist</module>
         <module>remote-test</module>
     </modules>
@@ -105,6 +106,11 @@
             <dependency>
                 <groupId>org.testng.testng-remote</groupId>
                 <artifactId>testng-remote6_0</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.testng.testng-remote</groupId>
+                <artifactId>testng-remote2_0</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

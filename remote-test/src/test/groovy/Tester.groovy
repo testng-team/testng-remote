@@ -49,6 +49,9 @@ jqueryJar = "${grapeRepoDir}/org.webjars/jquery/jars/jquery-${jqueryVer}.jar"
 bshJar = "${grapeRepoDir}/org.beanshell/bsh/jars/bsh-${bshVer}.jar"
 guiceJar = "${grapeRepoDir}/com.google.inject/guice/jars/guice-${guiceVer}.jar"
 
+// for the versions that are not on Maven Central
+archivesDir = new File(System.getProperty("testng.archives") ?: workingDir.absolutePath + "/target/testng-archives")
+
 // the same JDK as this script, because extraJvmArgs depends on its version
 javaExecutable = System.getProperty("java.home") + "/bin/java"
 
@@ -57,6 +60,9 @@ downloadTimeoutSeconds = 300
 testTimeoutSeconds = 120
 
 resultSet = new HashMap<Integer, Set>()
+
+// the versions that also run with the object and string protocols: the oldest one, one before 5.0 and the newest one
+protocolVersions = ["2.0", "4.0", "7.13.0"]
 
 //~~
 
@@ -75,10 +81,12 @@ if (System.getProperty('java.version').startsWith('1.7')) {
 // for example -Dtestng.versions=6.0,7.13.0
 def onlyVersions = System.getProperty("testng.versions")?.split(",")*.trim()
 def allVersions = metadata.versioning.versions.version*.text()
-def unknownVersions = (onlyVersions ?: []) - allVersions
+def unknownVersions = (onlyVersions ?: []) - allVersions - ArchivedVersions.VERSIONS
 assert unknownVersions.isEmpty()
 
-allVersions.findAll { onlyVersions == null || it in onlyVersions }.each { version ->
+// The archived versions run only if testng.versions names them, so that a build does not depend on the Internet Archive.
+def selectedVersions = onlyVersions == null ? allVersions : (ArchivedVersions.VERSIONS + allVersions).findAll { it in onlyVersions }
+selectedVersions.each { version ->
     println ">>>>>"
     println ">>>>> Testing ${version}"
     println ">>>>>"
@@ -137,13 +145,13 @@ assert resultSet[-1] == null
 // failed if a version ran without sending the expected events
 assert resultSet[3] == null
 
-def minVer = new Version("4.4.7")
+def minVer = new Version("2.0")
 resultSet[1].each {
-    // no version >= 4.4.7 will get error 'unsupported version detected'
+    // no version >= 2.0 will get error 'unsupported version detected'
     assert (toVersion(it.toString()).compareTo(minVer) < 0)
 }
 resultSet[2].each {
-    // no version >= 4.4.7 will get error 'NoClassDefFoundError'
+    // no version >= 2.0 will get error 'NoClassDefFoundError'
     assert (toVersion(it.toString()).compareTo(minVer) < 0)
 }
 
@@ -154,16 +162,31 @@ resultSet[2].each {
  * @return 0 - success; 1 - unsupported version detected; 2 - NoClassDefFoundError; 3 - wrong events; -1 - others;
  */
 def runTestNGTest(ver) {
+    try {
+        if (isArchived(ver)) {
+            ArchivedVersions.getJar(ver.toString(), archivesDir)
+        }
+    } catch (IOException e) {
+        println "failed to get TestNG ${ver}: ${e}"
+        return -1
+    }
     if (downloadTestNG(ver) != 0) {
         println "failed to download jars for ${ver}, skip testing"
         return -1
     }
 
-    def suiteFile = needsDoctype(ver) ? "testng-remote-doctype.xml" : "testng-remote.xml"
-    def result = runSuite(ver, suiteFile) { it.hasExpectedEvents() }
+    def result = runSuite(ver, suiteFile(ver)) { it.hasExpectedEvents(ver.toString()) }
     if (result == 0 && ver.toString() in DetailedMessages.VERSIONS) {
         println "checking the content of the messages of ${ver}"
         result = runSuite(ver, DetailedMessages.suiteFile(ver.toString())) { it.hasExpectedDetails(ver.toString()) }
+    }
+    if (ver.toString() in protocolVersions) {
+        for (protocol in ["object", "string"]) {
+            if (result == 0) {
+                println "checking the ${protocol} protocol with ${ver}"
+                result = runSuite(ver, suiteFile(ver), protocol) { it.hasExpectedEvents(ver.toString()) }
+            }
+        }
     }
     return result
 }
@@ -174,11 +197,13 @@ def runTestNGTest(ver) {
  * @param isExpected tells if the EventReceiver got the right messages
  * @return the same values as runTestNGTest
  */
-def runSuite(ver, String suiteFile, Closure<Boolean> isExpected) {
-    def receiver = new EventReceiver()
+def runSuite(ver, String suiteFile, String protocol = "json", Closure<Boolean> isExpected) {
+    def receiver = new EventReceiver(protocol == "json" ? new JsonSource() : new IdeSource(protocol, new File(remoteTestngJar)))
     try {
         def testngJar = "${grapeRepoDir}/org.testng/testng/jars/testng-${ver}.jar"
-        if (toVersion(ver.toString()).compareTo(classifierVer) <= 0) {
+        if (isArchived(ver)) {
+            testngJar = new File(archivesDir, "testng-${ver}-jdk15.jar").path
+        } else if (toVersion(ver.toString()).compareTo(classifierVer) <= 0) {
             testngJar = "${grapeRepoDir}/org.testng/testng/jars/testng-${ver}-jdk15.jar"
         }
 
@@ -210,7 +235,7 @@ def runSuite(ver, String suiteFile, Closure<Boolean> isExpected) {
                 "-Dtestng.eclipse.debug",
                 "groovy.ui.GroovyMain",
                 scriptFile.absolutePath,
-                "json", "" + receiver.port, suiteFile)
+                protocol, "" + receiver.port, suiteFile)
         if (result.exitValue == 0) {
             // the exit value is also 0 when no test ran
             return isExpected(receiver) ? 0 : 3
@@ -266,7 +291,9 @@ def downloadTestNG(ver) {
     grabScriptFile.withWriter { w ->
         w << "@GrabResolver(name = 'jcenter', root = 'http://jcenter.bintray.com/')" + "\n"
 
-        if (toVersion(ver.toString()).compareTo(classifierVer) > 0) {
+        if (isArchived(ver)) {
+            // ArchivedVersions downloads it
+        } else if (toVersion(ver.toString()).compareTo(classifierVer) > 0) {
             w << "@Grab(group = 'org.testng', module = 'testng', version = '${ver}')" + "\n"
         } else {
             w << "@Grab(group = 'org.testng', module = 'testng', version = '${ver}', classifier = 'jdk15')" + "\n"
@@ -290,7 +317,8 @@ def downloadTestNG(ver) {
             w << "@Grab(group = 'com.google.inject', module = 'guice', version = '${guiceVer}')" + "\n"
         }
 
-        w << "import org.testng.annotations.Test;" + "\n"
+        // the annotations need something to annotate
+        w << "import groovy.transform.Field;" + "\n"
     }
 
     try {
@@ -316,8 +344,19 @@ def needsBsh(ver) {
     return v.compareTo(new Version("5.12.1")) >= 0 && v.compareTo(new Version("6.3.1")) < 0
 }
 
-def needsDoctype(ver) {
-    return toVersion(ver.toString()).compareTo(new Version("5.5")) < 0
+def isArchived(ver) {
+    return ver.toString() in ArchivedVersions.VERSIONS
+}
+
+def suiteFile(ver) {
+    def v = toVersion(ver.toString())
+    if (v.compareTo(new Version("2.4")) < 0) {
+        return "testng-remote-2.0.xml"
+    }
+    if (v.compareTo(new Version("4.0")) < 0) {
+        return "testng-remote-2.4.xml"
+    }
+    return v.compareTo(new Version("5.5")) < 0 ? "testng-remote-doctype.xml" : "testng-remote.xml"
 }
 
 // TestNG 5.12.1 to 5.14.2 do not start without Guice.

@@ -1,18 +1,22 @@
 /**
  * The content of the messages for detailed.xml: counters, parameters, repeated invocations, configuration methods and
- * excluded methods. A few versions are enough, one for each API that remote4_4 meets.
+ * excluded methods. A few versions are enough, one for each API that remote2_0 and remote4_4 meet. TestNG 2.0 and 2.1
+ * have less to check, so they run detailed-2.0.xml.
  */
 class DetailedMessages {
 
-    static final List<String> VERSIONS = ["4.4.7", "5.1", "5.5", "5.12.1", "5.14"]
+    static final List<String> VERSIONS = ["2.0", "2.1", "4.0", "4.4.7", "5.1", "5.5", "5.12.1", "5.14"]
 
-    // 4.4.7 has no @BeforeClass
     static String suiteFile(String version) {
-        return version == "4.4.7" ? "detailed-4.4.xml" : "detailed.xml"
+        if (version in ["2.0", "2.1"]) {
+            return "detailed-2.0.xml"
+        }
+        // no @BeforeClass before 5.0
+        return version in ["4.0", "4.4.7"] ? "detailed-4.4.xml" : "detailed.xml"
     }
 
     static List<String> findProblems(String version, List<Map> messages) {
-        def expected = expectedMessages(version)
+        def expected = version in ["2.0", "2.1"] ? expectedMessages2(version) : expectedMessages(version)
         def received = messages.collect { describe(it) }
         def problems = []
         expected.countBy { it }.each { message, count ->
@@ -28,16 +32,36 @@ class DetailedMessages {
         return problems
     }
 
+    private static List<String> expectedMessages2(String version) {
+        def result = [
+                "1 suites, 2 tests",
+                "suite start: 0 methods, excluded []",
+                "test start Methods: 2 methods, 0 passed, 0 failed, 0 skipped",
+                "success MethodsSample2_0.passing(), 0 of 1",
+                "failure MethodsSample2_0.failing()",
+                "test finish Methods: 2 methods, 1 passed, 1 failed, 0 skipped",
+                "test start Configuration: 1 methods, 0 passed, 0 failed, 0 skipped",
+                "success ConfigurationSample2_0.runsAnyway(), 0 of 1",
+                "test finish Configuration: 1 methods, 1 passed, 0 failed, 0 skipped",
+        ]
+        if (version == "2.0") {
+            // 2.1 does not tell its listeners about it
+            result << "failure ConfigurationSample2_0.failingConfiguration()"
+        }
+        // 3 tests and 2 configuration methods
+        return result + "suite finish: 5 methods, excluded []"
+    }
+
     private static List<String> expectedMessages(String version) {
-        def is4_4 = version == "4.4.7"
+        def is4 = version in ["4.0", "4.4.7"]
         // ITestNGMethod#getCurrentInvocationCount() exists since 5.5
-        def hasInvocationNumber = !(version in ["4.4.7", "5.1"])
-        // before 5.13, a suite knows its excluded methods only once it has run, and in 4.4.7, never
-        def excluded = is4_4 ? [] : ["ConfigurationSample.excludedWithDescription (why it is excluded)",
+        def hasInvocationNumber = !(version in ["4.0", "4.4.7", "5.1"])
+        // before 5.13, a suite knows its excluded methods only once it has run, and before 4.6, never
+        def excluded = is4 ? [] : ["ConfigurationSample.excludedWithDescription (why it is excluded)",
                                      "MethodsSample.excluded"]
         def excludedAtStart = version == "5.14" ? excluded : []
         // the parameters of a result exist since 4.7
-        def parameters = is4_4 ? ["", ""] : ["a, 1", "b, 2"]
+        def parameters = is4 ? ["", ""] : ["a, 1", "b, 2"]
 
         def result = [
                 "1 suites, 2 tests",
@@ -53,7 +77,7 @@ class DetailedMessages {
             result << "start MethodsSample.repeated()"
             result << "success MethodsSample.repeated(), ${hasInvocationNumber ? it : 0} of 3"
         }
-        def configuration = is4_4 ? "ConfigurationSample4_4" : "ConfigurationSample"
+        def configuration = is4 ? "ConfigurationSample4_4" : "ConfigurationSample"
         result.addAll([
                 "test start Configuration: 1 methods, 0 passed, 0 failed, 0 skipped",
                 "failure ${configuration}.failingConfiguration()",
@@ -62,8 +86,8 @@ class DetailedMessages {
                 "skip ${configuration}.skippedTest()",
                 "test finish Configuration: 1 methods, 0 passed, 0 failed, 1 skipped",
         ])
-        // 5 test invocations and 2 configuration methods, but 4.4.7 counts each method once
-        result << "suite finish: ${is4_4 ? 4 : 7} methods, excluded ${excluded}"
+        // 5 test invocations and 2 configuration methods, but 4.x counts each method once
+        result << "suite finish: ${is4 ? 4 : 7} methods, excluded ${excluded}"
         return result*.toString()
     }
 

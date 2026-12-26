@@ -1,0 +1,11 @@
+<!DOCTYPE suite SYSTEM "http://beust.com/testng/testng-1.0.dtd" >
+<!-- For TestNG 2.0 and 2.1. With this URL, they read the DTD from their own jar. -->
+<suite name="Remote" verbose="0">
+
+  <test name="RemoteTest">
+    <classes>
+      <class name="SimpleTest2_0" />
+    </classes>
+  </test>
+
+</suite>

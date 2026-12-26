@@ -3,7 +3,6 @@ package org.testng.remote;
 import com.beust.jcommander.ParameterException;
 
 import org.testng.TestNG;
-import org.testng.TestNGException;
 import org.testng.remote.support.RemoteTestNGFactory;
 import org.testng.remote.support.ServiceLoaderHelper;
 import org.testng.shaded.osgi.framework.Version;
@@ -38,8 +37,11 @@ public class RemoteTestNG {
     private static final String POM_PROPERTIES =
         "META-INF/maven/org.testng/testng/pom.properties";
 
-    /** The oldest version that has an adapter. */
-    private static final Version OLDEST_VERSION = new Version(4, 4, 7);
+    /** For a TestNG without version, from 2.4 to 5.1: the same adapter runs them all. */
+    private static final Version UNKNOWN_OLD_VERSION = new Version(4, 4, 7);
+
+    /** For TestNG 2.0 and 2.1, which have no version either. */
+    private static final Version OLDEST_VERSION = new Version(2, 0, 0);
 
     private static boolean m_debug;
 
@@ -61,8 +63,6 @@ public class RemoteTestNG {
         RemoteTestNGFactory factory;
         try {
             factory = ServiceLoaderHelper.getFirst(ver);
-        } catch (TestNGException e) {
-            throw e;
         } catch (Exception | ServiceConfigurationError | LinkageError e) {
             // ServiceLoader reports a broken provider as an Error.
             if (isDebug()) {
@@ -91,6 +91,12 @@ public class RemoteTestNG {
      * @throws RuntimeException if can't recognize the TestNG version on classpath. 
      */
     private static Version getTestNGVersion() {
+      // First, because the rest of this method needs org.testng.TestNG. TestNG 2.4 to 4.x have both.
+      if (!hasClass("org.testng.TestNG") && hasClass("com.beust.testng.TestNG")) {
+        p("TestNG is older than 2.4: its package is com.beust.testng");
+        return OLDEST_VERSION;
+      }
+
       String strVer = null;
       // Version may come from another jar than TestNG; then trust TestNG's own jar first.
       boolean isForeign = false;
@@ -142,7 +148,7 @@ public class RemoteTestNG {
       // TestNG had no version in its jar before 5.5, and in some later releases.
       if (hasClass("org.testng.TestNGCommandLineArgs") && !hasClass("org.testng.CommandLineArgs")) {
         p("the version of TestNG is unknown, but it is older than 5.13");
-        return OLDEST_VERSION;
+        return UNKNOWN_OLD_VERSION;
       }
 
       throw new RuntimeException("Can't recognize the TestNG version on classpath."

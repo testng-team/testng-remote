@@ -1,9 +1,9 @@
 package org.testng.remote.support;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -14,11 +14,8 @@ import org.testng.ITestRunnerFactory;
 import org.testng.TestNG;
 import org.testng.TestNGException;
 import org.testng.TestRunner;
-import org.testng.remote.IRemoteTestNG;
 import org.testng.remote.TestNGArgs;
-import org.testng.remote.strprotocol.GenericMessage;
 import org.testng.remote.strprotocol.MessageHub;
-import org.testng.remote.strprotocol.MessageSenders;
 import org.testng.remote.strprotocol.SuiteMessage;
 import org.testng.reporters.JUnitXMLReporter;
 import org.testng.reporters.TestHTMLReporter;
@@ -27,104 +24,34 @@ import org.testng.xml.XmlSuite;
 import org.testng.xml.XmlTest;
 
 /**
- * Runs the TestNG versions from 4.4.7 to 5.14.
+ * Runs the TestNG versions from 2.4 to 5.14.
  *
- * <p>Their API changed a lot, so this class does not extend {@link TestNG}, unlike the other
- * adapters. It calls directly what all these versions have, and the rest by reflection.
+ * <p>Their API changed a lot, so this class does not extend {@link TestNG}, unlike the adapters for
+ * the newer versions. It calls directly what all these versions have, and the rest by reflection.
  */
-public class RemoteTestNG4_4 implements IRemoteTestNG {
+public class RemoteTestNG4_4 extends SuiteFileRemoteTestNG<XmlSuite> {
 
-  private String m_host;
-  private Integer m_port;
-  private Integer m_serPort;
-  private String m_protocol;
-  private boolean m_debug;
-  private boolean m_dontExit;
-  private boolean m_ack;
-  private TestNGArgs m_args;
-
-  @Override
-  public void dontExit(boolean dontExit) {
-    m_dontExit = dontExit;
+  public RemoteTestNG4_4() {
+    super("-d", "-groups", "-excludegroups", "-log", "-usedefaultlisteners");
   }
 
   @Override
-  public void setDebug(boolean debug) {
-    m_debug = debug;
+  protected int countTests(XmlSuite suite) {
+    return suite.getTests().size();
   }
 
   @Override
-  public void setAck(boolean ack) {
-    m_ack = ack;
+  protected void runSuites(List<XmlSuite> suites, TestNGArgs args, MessageHub hub)
+      throws Exception {
+    createTestNG(suites, args, hub).run();
   }
 
   @Override
-  public void setHost(String host) {
-    m_host = host == null || host.isEmpty() ? "localhost" : host;
-  }
-
-  @Override
-  public void setSerPort(Integer serPort) {
-    m_serPort = serPort;
-  }
-
-  @Override
-  public void setProtocol(String protocol) {
-    m_protocol = protocol;
-  }
-
-  @Override
-  public void setPort(Integer port) {
-    m_port = port;
-  }
-
-  /** Accepts suite files, and only the options that all these versions have. */
-  @Override
-  public void configure(TestNGArgs args) {
-    args.allowOnly("-d", "-groups", "-excludegroups", "-log", "-usedefaultlisteners");
-    if (args.suiteFiles.isEmpty()) {
-      throw new TestNGException("With this version of TestNG, you need to specify a suite file");
-    }
-    m_args = args;
-  }
-
-  @Override
-  public void run() {
-    MessageHub hub =
-        new MessageHub(MessageSenders.create(m_protocol, m_host, m_serPort, m_port, m_ack));
-    hub.setDebug(m_debug);
-    int exitCode = 0;
-    try {
-      hub.connect();
-
-      // Read the files after the connection: in debug mode, the client creates them late.
-      List<XmlSuite> suites = parseSuites();
-      int testCount = 0;
-      for (XmlSuite suite : suites) {
-        testCount += suite.getTests().size();
-      }
-      GenericMessage message = new GenericMessage();
-      message.setSuiteCount(suites.size());
-      message.setTestCount(testCount);
-      hub.sendMessage(message);
-
-      createTestNG(suites, hub).run();
-    } catch (Throwable cause) {
-      exitCode = 1;
-      cause.printStackTrace(System.err);
-    } finally {
-      hub.shutDown();
-      if (!m_debug && !m_dontExit) {
-        System.exit(exitCode);
-      }
-    }
-  }
-
-  private List<XmlSuite> parseSuites() throws Exception {
+  protected List<XmlSuite> parseSuites(List<String> files) throws Exception {
     List<XmlSuite> result = new ArrayList<>();
     // It returns one suite before 5.5, and a collection since.
     Method parse = Parser.class.getMethod("parse");
-    for (String file : m_args.suiteFiles) {
+    for (String file : files) {
       Object suites = invoke(parse, new Parser(file));
       if (suites instanceof XmlSuite) {
         result.add((XmlSuite) suites);
@@ -137,9 +64,10 @@ public class RemoteTestNG4_4 implements IRemoteTestNG {
     return result;
   }
 
-  private TestNG createTestNG(List<XmlSuite> suites, MessageHub hub) throws Exception {
+  private static TestNG createTestNG(List<XmlSuite> suites, TestNGArgs args, MessageHub hub)
+      throws Exception {
     TestNG result = new TestNG();
-    boolean useDefaultListeners = !"false".equalsIgnoreCase(m_args.useDefaultListeners);
+    boolean useDefaultListeners = !"false".equalsIgnoreCase(args.useDefaultListeners);
     if (!useDefaultListeners) {
       try {
         result.setUseDefaultListeners(false);
@@ -148,21 +76,34 @@ public class RemoteTestNG4_4 implements IRemoteTestNG {
         throw TestNGArgs.unsupported("-usedefaultlisteners");
       }
     }
-    if (m_args.outputDirectory != null) {
-      result.setOutputDirectory(m_args.outputDirectory);
+    if (args.outputDirectory != null) {
+      result.setOutputDirectory(args.outputDirectory);
     }
-    if (m_args.groups != null) {
-      result.setGroups(m_args.groups);
+    if (args.groups != null) {
+      result.setGroups(args.groups);
     }
-    if (m_args.excludedGroups != null) {
-      // private in 4.4.7
-      invokeHidden(result, "setExcludedGroups", String.class, m_args.excludedGroups);
+    if (args.excludedGroups != null) {
+      try {
+        // private in 4.4.7
+        invokeHidden(result, "setExcludedGroups", String.class, args.excludedGroups);
+      } catch (NoSuchMethodException e) {
+        // before 4.4.7
+        throw TestNGArgs.unsupported("-excludegroups");
+      }
     }
-    if (m_args.verbose != null) {
-      result.setVerbose(m_args.verbose);
+    if (args.verbose != null) {
+      try {
+        result.setVerbose(args.verbose);
+      } catch (NoSuchMethodError e) {
+        // before 4.0
+        for (XmlSuite suite : suites) {
+          suite.setVerbose(args.verbose);
+        }
+      }
     }
-    result.setXmlSuites(suites);
-    result.addListener((ISuiteListener) new RemoteSuiteListener(hub));
+    setXmlSuites(result, suites);
+    // Before 4.0, only this method exists.
+    result.addListener((Object) new RemoteSuiteListener(hub));
 
     ITestRunnerFactory factory = createTestRunnerFactory(hub, useDefaultListeners);
     // private or protected, depending on the version
@@ -170,16 +111,22 @@ public class RemoteTestNG4_4 implements IRemoteTestNG {
     return result;
   }
 
+  private static void setXmlSuites(TestNG testNG, List<XmlSuite> suites) throws Exception {
+    try {
+      testNG.setXmlSuites(suites);
+    } catch (NoSuchMethodError e) {
+      // before 4.4.7
+      Field field = TestNG.class.getDeclaredField("m_suites");
+      field.setAccessible(true);
+      field.set(testNG, suites);
+    }
+  }
+
   /** A proxy, because the parameters of the only method changed in 5.12. */
   private static ITestRunnerFactory createTestRunnerFactory(
       MessageHub hub, boolean useDefaultListeners) {
-    return (ITestRunnerFactory) Proxy.newProxyInstance(
-        RemoteTestNG4_4.class.getClassLoader(),
-        new Class<?>[] {ITestRunnerFactory.class},
+    return Proxies.implement(ITestRunnerFactory.class,
         (proxy, method, args) -> {
-          if (method.getDeclaringClass() == Object.class) {
-            return method.invoke(hub, args);
-          }
           ISuite suite = (ISuite) args[0];
           XmlTest test = (XmlTest) args[1];
           TestRunner runner = createTestRunner(suite, test, args.length > 2 ? args[2] : null);

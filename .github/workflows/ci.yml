@@ -67,6 +67,31 @@ jobs:
       - name: Run the tests of the module for TestNG 7.13 and later
         run: ./mvnw -B -Ptestng8 -pl remote7_13 -am verify
 
+  testng2:
+    name: TestNG 2.0 to 4.0
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@v3
+      - name: Set up JDK
+        uses: actions/setup-java@v3
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      # Only the Internet Archive has these versions, so download them once.
+      - uses: actions/cache@v4
+        with:
+          path: ~/testng-archives
+          key: testng-archives-${{ hashFiles('remote-test/src/test/groovy/ArchivedVersions.groovy') }}
+
+      - name: Run the integration tests of the versions that are not on Maven Central
+        run: |
+          mkdir -p ~/.groovy
+          cp -f remote-test/src/test/resources/grapeConfig.xml ~/.groovy
+          ./mvnw -B -e -DskipTests -DskipIntTest=false -Dtestng.versions=2.0,2.1,2.4,4.0 -Dtestng.archives=$HOME/testng-archives install
+
   testng5:
     name: TestNG 4 and 5 on a recent JDK
     runs-on: ubuntu-22.04
