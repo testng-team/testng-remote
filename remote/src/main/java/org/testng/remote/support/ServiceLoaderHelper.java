@@ -50,7 +50,7 @@ public final class ServiceLoaderHelper {
   }
 
   /**
-   * Get the first RemoteTestNGFactory on classpath.
+   * Get the RemoteTestNGFactory with the highest order on classpath.
    * <p>
    * this implementation is diff with {@link #getFirst(Version)} that 
    * it scans the JARs on the classpath, and parse the services file manually.
@@ -61,6 +61,7 @@ public final class ServiceLoaderHelper {
    */
   public static RemoteTestNGFactory getFirstQuietly(Version version) {
     ClassLoader cl = RemoteTestNGFactory.class.getClassLoader();
+    List<RemoteTestNGFactory> factories = new ArrayList<>();
     if (cl instanceof URLClassLoader) {
       for (URL url : ((URLClassLoader) cl).getURLs()) {
         File f = new File(url.getFile());
@@ -79,10 +80,17 @@ public final class ServiceLoaderHelper {
                 }
 
                 for (String name : names) {
-                  Class<?> c = Class.forName(name, false, cl);
-                  RemoteTestNGFactory factory = (RemoteTestNGFactory) c.newInstance();
-                  if (factory.accept(version)) {
-                    return factory;
+                  // A broken provider is why we are here; keep reading the rest.
+                  try {
+                    Class<?> c = Class.forName(name, false, cl);
+                    RemoteTestNGFactory factory = (RemoteTestNGFactory) c.newInstance();
+                    if (factory.accept(version)) {
+                      factories.add(factory);
+                    }
+                  } catch (Exception | LinkageError ex) {
+                    if (RemoteTestNG.isDebug()) {
+                      ex.printStackTrace();
+                    }
                   }
                 }
               }
@@ -98,7 +106,10 @@ public final class ServiceLoaderHelper {
       }
     }
 
-    throw new TestNGException(version + " is not a supported TestNG version");
+    if (factories.isEmpty()) {
+      throw new TestNGException(version + " is not a supported TestNG version");
+    }
+    return Collections.max(factories, Comparator.comparingInt(RemoteTestNGFactory::getOrder));
   }
 
   // Parse a single line from the given configuration file, adding the name
