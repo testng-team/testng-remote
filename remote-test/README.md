@@ -30,9 +30,8 @@ Some releases are exceptions:
 Some releases need more than their jar:
 
 - 5.14.1, 5.14.2 and 5.14.4 need `--add-opens java.base/java.lang=ALL-UNNAMED` on Java 16 and later. Without this JVM
-  option, the Guice classes that they contain fail with an `InaccessibleObjectException`. The tests add it only for these
-  versions.
-- 5.14.1, 5.14.2 and 6.8.15 need Guice 2.0 on the classpath, and 5.14.1 to 6.3 need BeanShell.
+  option, Guice 2 fails with an `InaccessibleObjectException`. The tests add it only for these versions.
+- 5.14.1, 5.14.2 and 6.8.15 need Guice 2.0 on the classpath (5.14.4 contains a copy of it), and 5.14.1 to 6.3 need BeanShell.
 
 ## Usage
 

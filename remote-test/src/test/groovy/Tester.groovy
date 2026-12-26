@@ -302,7 +302,7 @@ def needsGuice(ver) {
     return ver.toString() in ["5.14.1", "5.14.2", "6.8.15"]
 }
 
-// The Guice 2 classes in TestNG 5.14.1 to 5.14.4 call ClassLoader#defineClass, which Java 16 and later refuse.
+// Guice 2, which TestNG 5.14.1 to 5.14.4 use, calls ClassLoader#defineClass. Java 16 and later refuse this.
 def List<String> extraJvmArgs(ver) {
     def isJdkClosed = new Version(System.getProperty("java.specification.version")).major >= 16
     return isJdkClosed && ver.toString() in ["5.14.1", "5.14.2", "5.14.4"]
