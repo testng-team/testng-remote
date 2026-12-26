@@ -183,10 +183,16 @@ public class RemoteTestNG {
       if (location == null) {
         return null;
       }
-      // No parent: only the location and its manifest Class-Path are searched.
       try (URLClassLoader loader = new URLClassLoader(new URL[] {location}, null)) {
-        return loader.findResource(resourceName);
+        URL url = loader.findResource(resourceName);
+        // The loader also follows the jar's manifest Class-Path.
+        return url != null && isWithin(url, location) ? url : null;
       }
+    }
+
+    private static boolean isWithin(URL url, URL location) {
+      String resource = url.toString();
+      return resource.startsWith("jar:" + location + "!/") || resource.startsWith(location.toString());
     }
 
     private static Version parseVersionFromTestNGJar() throws IOException {
@@ -239,6 +245,9 @@ public class RemoteTestNG {
       Properties props = new Properties();
       try (InputStream in = openUncached(url)) {
         props.load(in);
+      } catch (IOException | IllegalArgumentException e) {
+        p("ignoring unreadable " + url + ": " + e.getMessage());
+        return null;
       }
       p("parsing TestNG version at " + url);
       return toVersionOrNull(props.getProperty("version"));
@@ -277,6 +286,9 @@ public class RemoteTestNG {
       Attributes mainAttrs;
       try (InputStream in = openUncached(url)) {
         mainAttrs = new Manifest(in).getMainAttributes();
+      } catch (IOException e) {
+        p("ignoring unreadable " + url + ": " + e.getMessage());
+        return null;
       }
       if ("testng".equals(mainAttrs.getValue("Specification-Title"))) {
         p("parsing TestNG version at " + url);
