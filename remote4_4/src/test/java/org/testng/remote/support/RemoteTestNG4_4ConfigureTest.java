@@ -16,6 +16,7 @@ public class RemoteTestNG4_4ConfigureTest {
       {"-log 2 suite.xml"},
       {"-verbose 2 suite.xml"},
       {"-usedefaultlisteners false suite.xml"},
+      {"-configfailurepolicy continue suite.xml"},
       {"-debug -host localhost -port 1234 suite.xml"},
       {"first.xml second.xml"},
     };

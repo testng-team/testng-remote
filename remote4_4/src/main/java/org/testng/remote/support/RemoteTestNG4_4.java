@@ -32,7 +32,8 @@ import org.testng.xml.XmlTest;
 public class RemoteTestNG4_4 extends SuiteFileRemoteTestNG<XmlSuite> {
 
   public RemoteTestNG4_4() {
-    super("-d", "-groups", "-excludegroups", "-log", "-usedefaultlisteners");
+    super("-d", "-groups", "-excludegroups", "-log", "-usedefaultlisteners",
+        "-configfailurepolicy");
   }
 
   @Override
@@ -99,6 +100,14 @@ public class RemoteTestNG4_4 extends SuiteFileRemoteTestNG<XmlSuite> {
         for (XmlSuite suite : suites) {
           suite.setVerbose(args.verbose);
         }
+      }
+    }
+    if (args.configFailurePolicy != null) {
+      try {
+        result.setConfigFailurePolicy(args.configFailurePolicy);
+      } catch (NoSuchMethodError e) {
+        // before 5.13
+        throw TestNGArgs.unsupported("-configfailurepolicy");
       }
     }
     setXmlSuites(result, suites);
