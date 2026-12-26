@@ -1,8 +1,10 @@
 package org.testng.remote.support;
 
+import org.testng.TestNG;
 import org.testng.TestNGException;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -11,26 +13,41 @@ final class ClassNames {
 
   private ClassNames() {}
 
-  /** Splits a value, and drops the spaces around each part and the empty parts. */
+  /**
+   * Splits a value, and drops the spaces around each part. It keeps the empty parts, so that a wrong
+   * value such as <code>com.acme.Selector::4</code> stays wrong.
+   */
   static List<String> split(String value, String separator) {
-    return Arrays.stream(value.split(separator))
-        .map(String::trim)
-        .filter(part -> !part.isEmpty())
-        .collect(Collectors.toList());
+    if (value.isEmpty()) {
+      return Collections.emptyList();
+    }
+    return Arrays.stream(value.split(separator, -1)).map(String::trim).collect(Collectors.toList());
   }
 
-  /** Returns the class, or <code>null</code> when there is none with this name. */
+  /** Splits a list with commas, and drops the empty parts too. */
+  static List<String> splitNames(String value) {
+    return split(value, ",").stream().filter(part -> !part.isEmpty()).collect(Collectors.toList());
+  }
+
+  /**
+   * Returns the class, or <code>null</code> when there is none with this name.
+   *
+   * <p>As in TestNG, <code>-Dskip.caller.clsLoader=true</code> allows only the context class loader.
+   */
   static Class<?> find(String name) {
     ClassLoader context = Thread.currentThread().getContextClassLoader();
     if (context != null) {
       try {
         return context.loadClass(name);
       } catch (ClassNotFoundException | NoClassDefFoundError e) {
-        // try the class loader of this class
+        // try the class loader of TestNG
       }
     }
+    if (Boolean.getBoolean("skip.caller.clsLoader")) {
+      return null;
+    }
     try {
-      return Class.forName(name);
+      return Class.forName(name, true, TestNG.class.getClassLoader());
     } catch (ClassNotFoundException e) {
       return null;
     }

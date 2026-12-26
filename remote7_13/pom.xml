@@ -133,6 +133,12 @@
                                             <artifactId>testng</artifactId>
                                             <version>${testng8.version}</version>
                                         </additionalClasspathDependency>
+                                        <!-- The tests compare the adapter with the command line of TestNG. -->
+                                        <additionalClasspathDependency>
+                                            <groupId>org.testng</groupId>
+                                            <artifactId>testng-cli</artifactId>
+                                            <version>${testng8.version}</version>
+                                        </additionalClasspathDependency>
                                         <!-- TestNG 8 has no org.testng.Assert, and the tests use it. -->
                                         <additionalClasspathDependency>
                                             <groupId>org.testng</groupId>

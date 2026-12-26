@@ -3,6 +3,7 @@ package org.testng.remote;
 import com.beust.jcommander.JCommander;
 import com.beust.jcommander.Parameter;
 import com.beust.jcommander.ParameterDescription;
+import com.beust.jcommander.ParameterException;
 
 import org.testng.TestNGException;
 
@@ -177,6 +178,28 @@ public class TestNGArgs {
   private JCommander m_commander;
 
   private TestNGArgs() {}
+
+  /**
+   * Parses the options of TestNG, to pass them to {@link IRemoteTestNG#configure(TestNGArgs)}.
+   *
+   * <p>The options of testng-remote, such as <code>-serport</code>, are not options of TestNG. Use the
+   * setters of {@link IRemoteTestNG} for them.
+   *
+   * <p>Do not change the fields of the result: an adapter also needs to know which options the command
+   * line gives, and only this method records that.
+   *
+   * @throws TestNGException if TestNG has no such option, or if a value is missing or wrong
+   */
+  public static TestNGArgs parse(String... args) {
+    TestNGArgs result = new TestNGArgs();
+    result.m_commander = new JCommander(result);
+    try {
+      result.m_commander.parse(args);
+    } catch (ParameterException e) {
+      throw new TestNGException(e.getMessage(), e);
+    }
+    return result;
+  }
 
   /** Parses the options of TestNG, and those of testng-remote into <code>remoteArgs</code>. */
   static TestNGArgs parse(RemoteArgs remoteArgs, String... args) {

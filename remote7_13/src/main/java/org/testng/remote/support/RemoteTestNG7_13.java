@@ -41,6 +41,7 @@ public class RemoteTestNG7_13 extends RemoteTestNG7_9 {
     configureTheFactories(args);
     configureTheSelection(args);
     configureTheListeners(args);
+    configureTheObjectFactory(args);
     checkThatSomethingIsSelected(args);
   }
 
@@ -74,7 +75,6 @@ public class RemoteTestNG7_13 extends RemoteTestNG7_9 {
     alwaysRunListeners(args.alwaysRunListeners);
   }
 
-  // The object factory comes last: the option -objectfactory does not create the other factories.
   private void configureTheFactories(TestNGArgs args) {
     ifGiven(findUsable(args.listenerFactory, ITestNGListenerFactory.class),
         this::setListenerFactoryClass);
@@ -84,25 +84,19 @@ public class RemoteTestNG7_13 extends RemoteTestNG7_9 {
         this::setInjectorFactoryClass);
     ifGiven(findUsable(args.threadPoolFactoryClass, IExecutorServiceFactory.class),
         this::setExecutorServiceFactoryClass);
-    if (args.objectFactory != null) {
-      setObjectFactory(ClassNames.<ITestObjectFactory>load(args.objectFactory));
-    }
-    if (args.testRunnerFactory != null) {
-      setTestRunnerFactoryClass(ClassNames.<ITestRunnerFactory>load(args.testRunnerFactory));
-    }
   }
 
   private void configureTheSelection(TestNGArgs args) {
     if (args.testClass != null) {
-      setTestClasses(ClassNames.split(args.testClass, ",").stream()
+      setTestClasses(ClassNames.splitNames(args.testClass).stream()
           .map(ClassNames::load).toArray(Class[]::new));
     }
     if (args.testPackages != null) {
-      setTestPackages(ClassNames.split(args.testPackages, ",").stream()
+      setTestPackages(ClassNames.splitNames(args.testPackages).stream()
           .map(XmlPackage::new).collect(Collectors.toList()));
     }
     if (args.testNames != null) {
-      setTestNames(ClassNames.split(args.testNames, ","));
+      setTestNames(ClassNames.splitNames(args.testNames));
       setIgnoreMissedTestNames(args.ignoreMissedTestNames);
     }
     setGroups(args.groups);
@@ -137,7 +131,7 @@ public class RemoteTestNG7_13 extends RemoteTestNG7_9 {
     ifGiven(args.useDefaultListeners, value -> setUseDefaultListeners("true".equalsIgnoreCase(value)));
     if (args.spiListenersToSkip != null) {
       setListenersToSkipFromBeingWiredInViaServiceLoaders(
-          ClassNames.split(args.spiListenersToSkip, ",").toArray(new String[0]));
+          ClassNames.splitNames(args.spiListenersToSkip).toArray(new String[0]));
     }
     if (args.listener != null) {
       List<Class<? extends ITestNGListener>> classes = new ArrayList<>();
@@ -148,6 +142,16 @@ public class RemoteTestNG7_13 extends RemoteTestNG7_9 {
         }
       }
       setListenerClasses(classes);
+    }
+  }
+
+  // As in TestNG, this comes last: -objectfactory creates the reporter, but not the other factories.
+  private void configureTheObjectFactory(TestNGArgs args) {
+    if (args.objectFactory != null) {
+      setObjectFactory(ClassNames.<ITestObjectFactory>load(args.objectFactory));
+    }
+    if (args.testRunnerFactory != null) {
+      setTestRunnerFactoryClass(ClassNames.<ITestRunnerFactory>load(args.testRunnerFactory));
     }
     addReporter(args.reporter);
   }
@@ -168,7 +172,7 @@ public class RemoteTestNG7_13 extends RemoteTestNG7_9 {
   }
 
   private static boolean namesAny(String value) {
-    return value != null && !ClassNames.split(value, ",").isEmpty();
+    return value != null && !ClassNames.splitNames(value).isEmpty();
   }
 
   private static <T> void ifGiven(T value, Consumer<T> setter) {

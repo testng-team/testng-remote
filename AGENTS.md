@@ -37,7 +37,7 @@ TestNG Remote runs TestNG in a JVM launched by an IDE (mainly the Eclipse plug-i
 
 - The core compiles against TestNG 6.5.1 but runs on every version from 6.0 up, older and newer. Don't call APIs that newer versions removed (such as `Maps.newHashMap`); reach version-specific ones by reflection or put the code in an adapter.
 - `TestNGArgs` copies TestNG's option list, because `CommandLineArgs` lost its JCommander annotations in 7.13.0. Add each new TestNG option there, and in `RemoteTestNG7_13.configure`.
-- TestNG 9.0 removes `CommandLineArgs`. In the core, only `CommandLineArgsFactory` and the body of `AbstractRemoteTestNG.configure` may name it: a field or a method signature with this type breaks reflection on the class. `RemoteTestNG7_13` must not use it.
+- TestNG 9.0 removes `CommandLineArgs`. In the core, only `CommandLineArgsFactory` and the body of `AbstractRemoteTestNG.configure` may name it: a field or a method signature with this type breaks reflection on the class. `RemoteTestNG7_13` must not use it: its tests compare it with `CliConfigurer`, which stays in `testng-cli`.
 - The Eclipse plug-in references the constants at the top of `RemoteTestNG`; changing them breaks it.
 - Gson and JCommander are shaded into the core and relocated under `org.testng.shaded`. `org.testng.shaded.osgi.framework` is vendored source for version ranges.
 - Keep factory version ranges disjoint. `getOrder()` (highest wins) breaks ties, both through `ServiceLoader` and in the fallback jar scan.
@@ -46,7 +46,7 @@ TestNG Remote runs TestNG in a JVM launched by an IDE (mainly the Eclipse plug-i
 ## Adding an adapter
 
 1. Create `remote<ver>/` from the latest adapter, including its test.
-2. Narrow the previous factory's `VersionRange` (a bare `"7.9"` means 7.9 and up) and give the new one a higher `getOrder()`. Update both POMs' `<name>` ranges and set the new `testng.version`. Start the new factory's `VersionRange` where the previous one now ends, and update any version its test passes. `remote7_13/pom.xml` also tests against TestNG 8; move that run if the new adapter takes over that version. The factory with the highest order gets the unreleased builds of unknown version, so `RemoteTestNGFactory7_13` refuses the builds without the methods it needs, and they go to `remote7_9` (see its 7.4.0 and 7.5.1 runs). Do the same in a new adapter that needs new methods.
+2. Narrow the previous factory's `VersionRange` (a bare `"7.9"` means 7.9 and up) and give the new one a higher `getOrder()`. Update both POMs' `<name>` ranges and set the new `testng.version`. Start the new factory's `VersionRange` where the previous one now ends, and update any version its test passes. `remote7_13/pom.xml` also tests against TestNG 8; move that run if the new adapter takes over that version. The factory with the highest order gets the unreleased builds of unknown version, so `RemoteTestNGFactory7_13` refuses the builds without `setCommandLineMethods`, a method that TestNG 7.13 added, and they go to `remote7_9` (see its 7.4.0 and 7.5.1 runs). It checks this one method, not all those it calls. Do the same in a new adapter that needs new methods.
 3. Add the module to the root `pom.xml` (`modules` and `dependencyManagement`) and to `dist/pom.xml` (dependency and shade `include`).
 
 ## Release

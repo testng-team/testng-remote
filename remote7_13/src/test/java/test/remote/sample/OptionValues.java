@@ -15,6 +15,7 @@ import org.testng.ListenerComparator;
 import org.testng.TestRunner;
 import org.testng.xml.XmlTest;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
@@ -29,7 +30,15 @@ public class OptionValues {
 
   public static class Reporter implements IReporter {}
 
-  public static class ObjectFactory implements ITestObjectFactory {}
+  public static class ObjectFactory implements ITestObjectFactory {
+    public static final List<String> CREATED = new ArrayList<>();
+
+    @Override
+    public <T> T newInstance(Class<T> type, Object... parameters) {
+      CREATED.add(type.getName());
+      return ITestObjectFactory.super.newInstance(type, parameters);
+    }
+  }
 
   public static class Comparator implements ListenerComparator {
     @Override
@@ -41,7 +50,7 @@ public class OptionValues {
   public static class ListenerFactory implements ITestNGListenerFactory {
     @Override
     public ITestNGListener createListener(Class<? extends ITestNGListener> type) {
-      return null;
+      return new Listener();
     }
   }
 
