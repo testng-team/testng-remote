@@ -98,8 +98,10 @@ class EventReceiver implements Closeable {
     static Map parseMessage(String line) {
         def reader = new JsonReader(new StringReader(line))
         reader.strictness = Strictness.STRICT
+        // Gson also reads a map from null and from an array of pairs
+        def isObject = reader.peek() == JsonToken.BEGIN_OBJECT
         def message = new Gson().getAdapter(Map).read(reader)
-        if (message == null || reader.peek() != JsonToken.END_DOCUMENT) {
+        if (!isObject || reader.peek() != JsonToken.END_DOCUMENT) {
             throw new JsonParseException("Not exactly one JSON object: ${line}")
         }
         return message

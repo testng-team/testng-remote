@@ -31,6 +31,7 @@ def malformed = [
         "two objects"                         : last + last,
         "two objects with a comma"            : last + "," + last,
         "array"                               : "[" + last + "]",
+        "array of pairs"                      : '[["type",10],["data",{"suiteName":"Remote","startSuiteRun":false}]]',
         "truncated object"                    : last[0..-2],
         "trailing comma"                      : last[0..-2] + ",}",
         "no JSON"                             : "garbage",
