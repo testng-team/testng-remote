@@ -202,6 +202,30 @@ public class RemoteTestNGVersionTest {
     }
   }
 
+  @Test
+  public void classpathScanSkipsAnUnreadableManifest() throws Exception {
+    Path loaded = Files.createTempFile("testng", ".jar");
+    Path bundle79 = Files.createTempFile("testng-7.9.0", ".jar");
+    // A directory: the class loader rejects a jar with such a manifest.
+    Path broken = Files.createTempDirectory("broken");
+    Path manifest = broken.resolve(MANIFEST);
+    try {
+      rebuildTestNGJar(loaded, Map.of());
+      writeJar(bundle79,
+          Map.of(MANIFEST, manifest("Bundle-SymbolicName: org.testng", "Bundle-Version: 7.9.0")));
+      Files.createDirectories(manifest.getParent());
+      Files.writeString(manifest, "no header\r\n");
+      try (URLClassLoader loader = mixedClassLoader(codeSource(TestNG.class),
+          loaded.toUri().toURL(), broken.toUri().toURL(), bundle79.toUri().toURL())) {
+        assertDetected("7.9.0", loader);
+      }
+    } finally {
+      for (Path p : List.of(manifest, manifest.getParent(), broken, loaded, bundle79)) {
+        Files.deleteIfExists(p);
+      }
+    }
+  }
+
   // TestNG.class comes from a jar with the metadata, Version from another jar.
   private static void assertDetectedWithForeignVersion(String expected, String version,
       Map<String, byte[]> metadata) throws Exception {
