@@ -54,6 +54,8 @@ def withoutStarts = valid.findAll { !it.contains("1016") }
 assert isAccepted(withoutStarts, "2.0")
 assert !isAccepted(withoutStarts)
 assert !isAccepted(valid, "2.0")
+// two results before the start of their test
+assert !isAccepted(withoutStarts[0, 1, 3, 4, 2, 5, 6, 7], "2.0")
 
 malformed.each { name, line ->
     println "malformed message: ${name}"

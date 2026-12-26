@@ -32,7 +32,7 @@ class EventReceiver implements Closeable {
             ["start testFail", "failure testFail"],
             ["failure testFail", "skip testSkip"],
             ["start testSkip", "skip testSkip"],
-    ] + ["start testPass", "start testFail", "start testSkip", "skip testSkip"].collect {
+    ] + ["start testPass", "start testFail", "start testSkip", "success testPass", "failure testFail", "skip testSkip"].collect {
         ["test start RemoteTest", it]
     } + ["success testPass", "failure testFail", "skip testSkip"].collect {
         [it, "test finish RemoteTest"]
