@@ -237,8 +237,9 @@ def runSuite(ver, String suiteFile, String protocol = "json", Closure<Boolean> i
                 scriptFile.absolutePath,
                 protocol, "" + receiver.port, suiteFile)
         if (result.exitValue == 0) {
-            // the exit value is also 0 when no test ran
-            return isExpected(receiver) ? 0 : 3
+            // the exit value is also 0 when no test ran, or when remote2_0 fails to write a report
+            def reportFailed = result.output.contains("Failed to write the report of suite")
+            return isExpected(receiver) && !reportFailed ? 0 : 3
         } else {
             def output = result.output
             // the second message is for a jar without version, such as the ones before 5.5
