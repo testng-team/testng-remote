@@ -56,7 +56,7 @@ public class RemoteTestNG7_9Test {
 
   @Test(timeOut = 60_000)
   public void eachResultCarriesTheNameOfItsOwnTest() throws Exception {
-    List<String> events = run(new RemoteTestNG7_9(), XmlSuite.ParallelMode.NONE);
+    List<String> events = run(newRemote(null), XmlSuite.ParallelMode.NONE);
 
     Assert.assertEquals(events, Arrays.asList(
         "first started",
@@ -72,8 +72,8 @@ public class RemoteTestNG7_9Test {
 
   @Test(timeOut = 60_000)
   public void parallelTestsDoNotMixTheirResults() throws Exception {
-    List<String> sequential = run(new RemoteTestNG7_9(), XmlSuite.ParallelMode.NONE);
-    List<String> parallel = run(new RemoteTestNG7_9(), XmlSuite.ParallelMode.TESTS);
+    List<String> sequential = run(newRemote(null), XmlSuite.ParallelMode.NONE);
+    List<String> parallel = run(newRemote(null), XmlSuite.ParallelMode.TESTS);
 
     Assert.assertEquals(sequential.size(), 9);
     Collections.sort(sequential);
@@ -84,15 +84,10 @@ public class RemoteTestNG7_9Test {
   @Test(timeOut = 60_000)
   public void aCustomFactoryIsCalledForEachTest() throws Exception {
     List<String> created = Collections.synchronizedList(new ArrayList<>());
-    RemoteTestNG7_9 remote = new RemoteTestNG7_9() {
-      @Override
-      protected ITestRunnerFactory buildTestRunnerFactory() {
-        return (suite, test, listeners, classListeners) -> {
-          created.add(test.getName());
-          throw new IllegalStateException("expected by the test");
-        };
-      }
-    };
+    RemoteTestNG7_9 remote = newRemote((suite, test, listeners, classListeners) -> {
+      created.add(test.getName());
+      throw new IllegalStateException("expected by the test");
+    });
 
     run(remote, XmlSuite.ParallelMode.NONE);
 
@@ -117,7 +112,7 @@ public class RemoteTestNG7_9Test {
       }
     }
 
-    List<String> events = run(new RemoteTestNG7_9(), suite);
+    List<String> events = run(newRemote(null), suite);
 
     Collections.sort(expected);
     Collections.sort(events);
@@ -134,7 +129,7 @@ public class RemoteTestNG7_9Test {
     test.setName("test");
     test.setXmlClasses(Collections.singletonList(included));
 
-    List<String> events = run(new RemoteTestNG7_9(), suite);
+    List<String> events = run(newRemote(null), suite);
 
     String excluded = ExcludedMethodSample.class.getName() + ".excluded";
     Assert.assertEquals(events, Arrays.asList(
@@ -233,6 +228,16 @@ public class RemoteTestNG7_9Test {
         Files.deleteIfExists(path);
       }
     }
+  }
+
+  /** Creates the adapter to test. */
+  protected RemoteTestNG7_9 newRemote(ITestRunnerFactory factory) {
+    return new RemoteTestNG7_9() {
+      @Override
+      protected ITestRunnerFactory buildTestRunnerFactory() {
+        return factory;
+      }
+    };
   }
 
   private static List<String> run(RemoteTestNG7_9 remote, XmlSuite.ParallelMode parallel)

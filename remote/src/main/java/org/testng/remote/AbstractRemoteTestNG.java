@@ -70,13 +70,17 @@ public abstract class AbstractRemoteTestNG extends TestNG implements IRemoteTest
     m_port = port;
   }
 
+  /**
+   * Configures TestNG from the command line, and checks that it selects something to run.
+   *
+   * <p>This implementation is for the TestNG versions before 7.13. The later ones deprecate {@link
+   * CommandLineArgs}, and TestNG 9.0 removes it.
+   */
   @Override
-  public void configure(CommandLineArgs cla) {
-    super.configure(cla);
-  }
-
-  public static void validateCommandLineParameters(CommandLineArgs args) {
-    TestNG.validateCommandLineParameters(args);
+  public void configure(TestNGArgs args) {
+    CommandLineArgs cla = CommandLineArgsFactory.create(args);
+    configure(cla);
+    validateCommandLineParameters(cla);
   }
 
   public static String defaultIfStringEmpty(String s, String defaultValue) {

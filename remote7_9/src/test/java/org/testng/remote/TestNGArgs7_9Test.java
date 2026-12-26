@@ -71,6 +71,6 @@ public class TestNGArgs7_9Test {
   }
 
   private static CommandLineArgs parse(String... args) {
-    return TestNGArgs.parse(new RemoteArgs(), args).toCommandLineArgs();
+    return CommandLineArgsFactory.create(TestNGArgs.parse(new RemoteArgs(), args));
   }
 }

@@ -233,7 +233,9 @@ def runTestNGTest(ver) {
             return hasExpectedEvents(receiver) ? 0 : 3
         } else {
             def output = result.output
-            if (output.contains("is not a supported TestNG version")) {
+            // the second message is for a jar without version, such as the ones before 5.5
+            if (output.contains("is not a supported TestNG version")
+                    || output.contains("Can't recognize the TestNG version on classpath")) {
                 return 1
             } else if (output.contains("java.lang.NoClassDefFoundError")) {
                 return 2;

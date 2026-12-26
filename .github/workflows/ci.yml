@@ -64,5 +64,5 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Run the tests of the module for TestNG 7.9 and later
-        run: ./mvnw -B -Ptestng8 -pl remote7_9 -am verify
+      - name: Run the tests of the module for TestNG 7.13 and later
+        run: ./mvnw -B -Ptestng8 -pl remote7_13 -am verify
