@@ -61,6 +61,9 @@ testTimeoutSeconds = 120
 
 resultSet = new HashMap<Integer, Set>()
 
+// the versions that also run with the object and string protocols: the oldest one, one before 5.0 and the newest one
+protocolVersions = ["2.0", "4.0", "7.13.0"]
+
 //~~
 
 
@@ -177,6 +180,14 @@ def runTestNGTest(ver) {
         println "checking the content of the messages of ${ver}"
         result = runSuite(ver, DetailedMessages.suiteFile(ver.toString())) { it.hasExpectedDetails(ver.toString()) }
     }
+    if (ver.toString() in protocolVersions) {
+        for (protocol in ["object", "string"]) {
+            if (result == 0) {
+                println "checking the ${protocol} protocol with ${ver}"
+                result = runSuite(ver, suiteFile(ver), protocol) { it.hasExpectedEvents(ver.toString()) }
+            }
+        }
+    }
     return result
 }
 
@@ -186,8 +197,8 @@ def runTestNGTest(ver) {
  * @param isExpected tells if the EventReceiver got the right messages
  * @return the same values as runTestNGTest
  */
-def runSuite(ver, String suiteFile, Closure<Boolean> isExpected) {
-    def receiver = new EventReceiver()
+def runSuite(ver, String suiteFile, String protocol = "json", Closure<Boolean> isExpected) {
+    def receiver = new EventReceiver(protocol == "json" ? new JsonSource() : new IdeSource(protocol, new File(remoteTestngJar)))
     try {
         def testngJar = "${grapeRepoDir}/org.testng/testng/jars/testng-${ver}.jar"
         if (isArchived(ver)) {
@@ -224,7 +235,7 @@ def runSuite(ver, String suiteFile, Closure<Boolean> isExpected) {
                 "-Dtestng.eclipse.debug",
                 "groovy.ui.GroovyMain",
                 scriptFile.absolutePath,
-                "json", "" + receiver.port, suiteFile)
+                protocol, "" + receiver.port, suiteFile)
         if (result.exitValue == 0) {
             // the exit value is also 0 when no test ran
             return isExpected(receiver) ? 0 : 3

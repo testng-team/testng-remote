@@ -46,6 +46,18 @@
                                 </configuration>
                             </execution>
                             <execution>
+                                <id>test-archived-versions</id>
+                                <goals>
+                                    <goal>java</goal>
+                                </goals>
+                                <phase>test</phase>
+                                <configuration>
+                                    <arguments>
+                                        <argument>${project.basedir}/src/test/groovy/ArchivedVersionsTest.groovy</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
                                 <id>test-testng-versions</id>
                                 <goals>
                                     <goal>java</goal>

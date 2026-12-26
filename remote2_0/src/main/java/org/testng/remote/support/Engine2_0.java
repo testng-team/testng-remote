@@ -3,7 +3,6 @@ package org.testng.remote.support;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 
 /** Calls the TestNG that is in the package <code>com.beust.testng</code>. */
 final class Engine2_0 {
@@ -46,14 +45,7 @@ final class Engine2_0 {
     }
   }
 
-  /** Implements an interface. The handler does not get the methods of {@link Object}. */
   static Object implement(String type, InvocationHandler handler) throws ClassNotFoundException {
-    return Proxy.newProxyInstance(
-        Engine2_0.class.getClassLoader(),
-        new Class<?>[] {type(type)},
-        (proxy, method, args) ->
-            method.getDeclaringClass() == Object.class
-                ? method.invoke(handler, args)
-                : handler.invoke(proxy, method, args));
+    return Proxies.implement(type(type), handler);
   }
 }

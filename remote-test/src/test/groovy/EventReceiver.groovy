@@ -1,8 +1,4 @@
-import com.google.gson.Gson
 import com.google.gson.JsonParseException
-import com.google.gson.Strictness
-import com.google.gson.stream.JsonReader
-import com.google.gson.stream.JsonToken
 
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
@@ -10,8 +6,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * The client of one run: it receives the messages of testng-remote, one JSON object per line, and checks them. Any
- * problem with them, such as a malformed message, is a failure of this run only.
+ * The client of one run: it receives the messages of testng-remote and checks them. Any problem with them, such as a
+ * malformed message, is a failure of this run only.
  */
 class EventReceiver implements Closeable {
 
@@ -42,22 +38,23 @@ class EventReceiver implements Closeable {
         [it, "test finish RemoteTest"]
     }
 
-    // a free port, so that a run never gets the events of another one
-    private final ServerSocket server = new ServerSocket(0)
+    private final source
     // returns the messages once the process closes the connection
     private final FutureTask<List<Map>> client = new FutureTask<List<Map>>({ receive() })
 
-    EventReceiver() {
+    /** @param source a JsonSource or an IdeSource */
+    EventReceiver(source = new JsonSource()) {
+        this.source = source
         Thread.startDaemon { client.run() }
     }
 
     int getPort() {
-        return server.localPort
+        return source.port
     }
 
     @Override
     void close() {
-        server.close()
+        source.close()
     }
 
     /** Checks the events of SimpleTest. */
@@ -71,6 +68,9 @@ class EventReceiver implements Closeable {
 
         def isStartUnknown = version in ["2.0", "2.1", "2.4"]
         def expected = EXPECTED_EVENTS.findAll { !isStartUnknown || !it.startsWith("start ") }
+        if (!source.hasCounts()) {
+            expected = expected - "1 suites, 1 tests" + "0 suites, 0 tests"
+        }
         def missing = expected - events
         // for example a second result for testSkip, or any event sent twice
         def unexpected = events.countBy { it }.findAll { event, count ->
@@ -111,31 +111,10 @@ class EventReceiver implements Closeable {
     }
 
     private List<Map> receive() {
-        def messages = []
-        server.accept().withCloseable { socket ->
-            socket.inputStream.eachLine("UTF-8") { line ->
-                def message = parseMessage(line)
-                // fails if the message is malformed
-                describe(message)
-                messages << message
-            }
-        }
+        def messages = source.receive()
+        // fails if a message is malformed
+        messages.each { describe(it) }
         return messages
-    }
-
-    /**
-     * @return the only JSON object of the line. JsonSlurper is not strict enough: it ignores what follows the object.
-     */
-    static Map parseMessage(String line) {
-        def reader = new JsonReader(new StringReader(line))
-        reader.strictness = Strictness.STRICT
-        // Gson also reads a map from null and from an array of pairs
-        def isObject = reader.peek() == JsonToken.BEGIN_OBJECT
-        def message = new Gson().getAdapter(Map).read(reader)
-        if (!isObject || reader.peek() != JsonToken.END_DOCUMENT) {
-            throw new JsonParseException("Not exactly one JSON object: ${line}")
-        }
-        return message
     }
 
     // the numbers come from MessageHelper in testng-remote

@@ -27,7 +27,9 @@ if (args.length == 3) {
     suite = args[2]
 }
 
-def args = ["-serport", port, "-protocol", protocol, "-d", "./target/testng-output", "./src/test/resources/${suite}"] as String[]
+// For these two protocols, an IDE gives only the port.
+def connection = [object: ["-serport", port], string: ["-port", port]][protocol] ?: ["-serport", port, "-protocol", protocol]
+def args = connection + ["-d", "./target/testng-output", "./src/test/resources/${suite}"] as String[]
 // Groovy 2.4 reports a missing TestNG class as MissingMethodException;
 // invoke via reflection so Tester still sees NoClassDefFoundError for old TestNG jars.
 def mainMethod = RemoteTestNG.class.getMethod("main", String[].class)

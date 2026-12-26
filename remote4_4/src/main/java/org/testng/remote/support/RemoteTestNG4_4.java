@@ -4,7 +4,6 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -126,13 +125,8 @@ public class RemoteTestNG4_4 extends SuiteFileRemoteTestNG<XmlSuite> {
   /** A proxy, because the parameters of the only method changed in 5.12. */
   private static ITestRunnerFactory createTestRunnerFactory(
       MessageHub hub, boolean useDefaultListeners) {
-    return (ITestRunnerFactory) Proxy.newProxyInstance(
-        RemoteTestNG4_4.class.getClassLoader(),
-        new Class<?>[] {ITestRunnerFactory.class},
+    return Proxies.implement(ITestRunnerFactory.class,
         (proxy, method, args) -> {
-          if (method.getDeclaringClass() == Object.class) {
-            return method.invoke(hub, args);
-          }
           ISuite suite = (ISuite) args[0];
           XmlTest test = (XmlTest) args[1];
           TestRunner runner = createTestRunner(suite, test, args.length > 2 ? args[2] : null);

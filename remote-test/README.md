@@ -15,7 +15,8 @@ with each release on Maven Central, and with four older ones.
 
 ## TestNG versions
 
-This table gives the results of the smoke test below, with the JSON protocol. It is not a promise of support for each
+This table gives the results of the smoke test below, with the JSON protocol, and for three versions also
+with the object and string protocols. It is not a promise of support for each
 JDK, IDE or protocol. CI runs all the versions of Maven Central on JDK 11, and the oldest ones on JDK 21. The
 integration with Eclipse is not verified.
 
@@ -68,7 +69,12 @@ the client receives the expected events. The exit code is not enough: it is also
 TestNG 2.0, 2.1, 4.0, 4.4.7, 5.1, 5.5, 5.12.1 and 5.14 also run a second suite, such as `detailed.xml`.
 `DetailedMessages.groovy` checks the content of all their messages: counters, parameters, repeated invocations, configuration methods and excluded methods.
 
-`EventReceiverTest.groovy` runs first. It checks that malformed messages make a version fail, and only this one.
+TestNG 2.0, 4.0 and 7.13.0 also run the first suite with the object and string protocols. `IdeSource.groovy` receives
+the messages with the classes of testng-remote, as an IDE does. With the string protocol, the receiver always gives 0
+suites and 0 tests, for all versions of TestNG, so the test expects these numbers.
+
+`EventReceiverTest.groovy` and `ArchivedVersionsTest.groovy` run first. They check that malformed messages make a version
+fail, and only this one, and that a download with a wrong checksum leaves no file.
 
 To test only some versions:
 

@@ -27,11 +27,9 @@ class ArchivedVersions {
         directory.mkdirs()
         def zip = new File(directory, "testng-${version}.zip")
         if (!zip.exists()) {
-            download(ZIPS[version].url, zip)
-        }
-        def sha256 = MessageDigest.getInstance("SHA-256").digest(zip.bytes).encodeHex().toString()
-        if (sha256 != ZIPS[version].sha256) {
-            throw new IOException("Wrong checksum for ${zip}: ${sha256}. Delete the file to download it again.")
+            download(ZIPS[version].url, zip, ZIPS[version].sha256)
+        } else if (sha256(zip) != ZIPS[version].sha256) {
+            throw new IOException("Wrong checksum for ${zip}: ${sha256(zip)}. Delete the file to download it again.")
         }
 
         def jar = new File(directory, "testng-${version}-jdk15.jar")
@@ -42,16 +40,27 @@ class ArchivedVersions {
         return jar
     }
 
-    private static void download(String url, File file) {
+    private static String sha256(File file) {
+        return MessageDigest.getInstance("SHA-256").digest(file.bytes).encodeHex().toString()
+    }
+
+    /** Creates the file only if the download has the right checksum, so that the next run can try again. */
+    static void download(String url, File file, String expectedSha256) {
         println "downloading ${url}"
         def part = new File(file.path + ".part")
         def connection = new URL(url).openConnection()
         connection.connectTimeout = 30_000
         connection.readTimeout = 60_000
-        connection.inputStream.withCloseable {
-            Files.copy(it, part.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        try {
+            connection.inputStream.withCloseable {
+                Files.copy(it, part.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+            if (sha256(part) != expectedSha256) {
+                throw new IOException("Wrong checksum for ${url}: ${sha256(part)}")
+            }
+            Files.move(part.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            part.delete()
         }
-        // so that an interrupted download leaves no zip file
-        Files.move(part.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
     }
 }
