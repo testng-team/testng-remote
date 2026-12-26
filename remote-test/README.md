@@ -29,9 +29,16 @@ integration with Eclipse is not verified.
 Some releases are exceptions:
 
 - 5.0, 5.0.1, 5.14.3 and 5.14.5 cannot run any test, because classes are missing from their jars.
-- 4.4.7 gives no parameters for a test with a data provider.
 - 5.14.8 is not on Maven Central, so it is not tested.
 - The tests also skip a few 6.x and 7.x releases: see `versionBlackList` in `Tester.groovy`.
+
+The messages of the oldest releases have less content, because their API does not give it:
+
+- Before 5.13, the message for the start of a suite has no excluded methods, because the suite does not know them yet.
+  Only the message for its end has them. So a client that reads them at the start, such as the Eclipse plug-in, gets none.
+- Before 5.5, the number of the current invocation of a method is always 0.
+- 4.4.7 gives no excluded methods at all, and no parameters for a test with a data provider. At the end of a suite, it
+  counts each method once, even if it ran several times.
 
 Some releases need more than their jar:
 
@@ -49,6 +56,9 @@ mvn -e -DskipIntTest=false test
 
 Each version runs a suite with one test that passes, one that fails and one that is skipped. The version passes only if
 the client receives the expected events. The exit code is not enough: it is also 0 when TestNG runs no test.
+
+TestNG 4.4.7, 5.1, 5.5, 5.12.1 and 5.14 also run `detailed.xml`, and `DetailedMessages.groovy` checks the content of all
+their messages: counters, parameters, repeated invocations, configuration methods and excluded methods.
 
 `EventReceiverTest.groovy` runs first. It checks that malformed messages make a version fail, and only this one.
 

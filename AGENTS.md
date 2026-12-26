@@ -34,7 +34,7 @@ TestNG Remote runs TestNG in a JVM launched by an IDE (mainly the Eclipse plug-i
 - `remote/` (`testng-remote`): the core. `RemoteTestNG.main` parses the command line with `TestNGArgs`, detects the TestNG version (or takes `-version`), picks a `RemoteTestNGFactory` through `ServiceLoader`, and runs it. `AbstractRemoteTestNG` extends `TestNG` and holds the run loop. `strprotocol/` holds the messages and senders (`-protocol object|string|json|stdout`).
 - `remote4_4/` ... `remote7_13/`: one adapter per TestNG version range. Each has a `RemoteTestNG<ver>` and a `RemoteTestNGFactory<ver>` (registered with `@AutoService`), compiled against its own `testng.version` in `provided` scope. The `<name>` in each module's POM states its range. `remote4_4` does not extend `TestNG`, because its API changed too much. The other adapters before 7.9 wrap the `TestRunner` factory; `remote7_9` registers `RemoteTestListener7_9` and creates no `TestRunner`. `remote7_13` extends it, and configures TestNG with its public setters instead of `CommandLineArgs`.
 - `dist/`: shades core and all adapters into `testng-remote-dist-*-shaded.jar`, the artifact IDEs use.
-- `remote-test/`: Groovy integration tests, off by default. See its README.
+- `remote-test/`: Groovy integration tests, off by default. `Tester.groovy` runs each version, and `DetailedMessages.groovy` checks the full content of the messages for a few old ones. See its README.
 
 ## Constraints
 

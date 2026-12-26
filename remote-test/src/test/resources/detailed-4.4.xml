@@ -1,0 +1,25 @@
+<!DOCTYPE suite SYSTEM "http://testng.org/testng-1.0.dtd" >
+<!-- For the tests of the content of the messages, with TestNG 4.4.7. -->
+<suite name="Remote" verbose="0">
+
+  <test name="Methods">
+    <classes>
+      <class name="MethodsSample">
+        <methods>
+          <exclude name="excluded" />
+        </methods>
+      </class>
+    </classes>
+  </test>
+
+  <test name="Configuration">
+    <classes>
+      <class name="ConfigurationSample4_4">
+        <methods>
+          <exclude name="excludedWithDescription" />
+        </methods>
+      </class>
+    </classes>
+  </test>
+
+</suite>

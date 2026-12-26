@@ -159,6 +159,22 @@ def runTestNGTest(ver) {
         return -1
     }
 
+    def suiteFile = needsDoctype(ver) ? "testng-remote-doctype.xml" : "testng-remote.xml"
+    def result = runSuite(ver, suiteFile) { it.hasExpectedEvents() }
+    if (result == 0 && ver.toString() in DetailedMessages.VERSIONS) {
+        println "checking the content of the messages of ${ver}"
+        result = runSuite(ver, DetailedMessages.suiteFile(ver.toString())) { it.hasExpectedDetails(ver.toString()) }
+    }
+    return result
+}
+
+/**
+ * run a suite and check its messages
+ *
+ * @param isExpected tells if the EventReceiver got the right messages
+ * @return the same values as runTestNGTest
+ */
+def runSuite(ver, String suiteFile, Closure<Boolean> isExpected) {
     def receiver = new EventReceiver()
     try {
         def testngJar = "${grapeRepoDir}/org.testng/testng/jars/testng-${ver}.jar"
@@ -167,6 +183,8 @@ def runTestNGTest(ver) {
         }
 
         def classpath = "${groovyJar}:${ivyJar}:${remoteTestngJar}:${testngJar}:${jcmdJar}:${slf4jJar}"
+        // for the test classes that have their own file
+        classpath += ":${scriptDir}"
         if (needsJquery(ver)) {
             classpath += ":${jqueryJar}"
         }
@@ -192,10 +210,10 @@ def runTestNGTest(ver) {
                 "-Dtestng.eclipse.debug",
                 "groovy.ui.GroovyMain",
                 scriptFile.absolutePath,
-                "json", "" + receiver.port, needsDoctype(ver) ? "testng-remote-doctype.xml" : "testng-remote.xml")
+                "json", "" + receiver.port, suiteFile)
         if (result.exitValue == 0) {
             // the exit value is also 0 when no test ran
-            return receiver.hasExpectedEvents() ? 0 : 3
+            return isExpected(receiver) ? 0 : 3
         } else {
             def output = result.output
             // the second message is for a jar without version, such as the ones before 5.5

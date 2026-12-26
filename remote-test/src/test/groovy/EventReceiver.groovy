@@ -10,14 +10,15 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * The client of one run: it receives the messages of testng-remote, one JSON object per line, and checks the events of
- * SimpleTest. Any problem with them, such as a malformed message, is a failure of this run only.
+ * The client of one run: it receives the messages of testng-remote, one JSON object per line, and checks them. Any
+ * problem with them, such as a malformed message, is a failure of this run only.
  */
 class EventReceiver implements Closeable {
 
     // The events that each version must send exactly once for SimpleTest.
     // Some versions also announce the start of testSkip, so it is not checked.
     static final List<String> EXPECTED_EVENTS = [
+            "1 suites, 1 tests",
             "suite start Remote", "suite finish Remote",
             "test start RemoteTest", "test finish RemoteTest",
             "start testPass", "success testPass",
@@ -27,6 +28,7 @@ class EventReceiver implements Closeable {
 
     // [a, b] when a must come before b. The order of the test methods depends on the version.
     static final List<List<String>> EXPECTED_ORDER = [
+            ["1 suites, 1 tests", "suite start Remote"],
             ["suite start Remote", "test start RemoteTest"],
             ["test finish RemoteTest", "suite finish Remote"],
             ["start testPass", "success testPass"],
@@ -41,11 +43,11 @@ class EventReceiver implements Closeable {
 
     // a free port, so that a run never gets the events of another one
     private final ServerSocket server = new ServerSocket(0)
-    // returns the events once the process closes the connection
-    private final FutureTask<List<String>> events = new FutureTask<List<String>>({ receive() })
+    // returns the messages once the process closes the connection
+    private final FutureTask<List<Map>> client = new FutureTask<List<Map>>({ receive() })
 
     EventReceiver() {
-        Thread.startDaemon { events.run() }
+        Thread.startDaemon { client.run() }
     }
 
     int getPort() {
@@ -57,23 +59,19 @@ class EventReceiver implements Closeable {
         server.close()
     }
 
+    /** Checks the events of SimpleTest. */
     boolean hasExpectedEvents() {
-        def events
-        try {
-            events = this.events.get(5, TimeUnit.SECONDS)
-        } catch (ExecutionException e) {
-            println "WRONG EVENTS: the client failed: ${e.cause}"
-            return false
-        } catch (TimeoutException e) {
-            println "WRONG EVENTS: the process ended, but the client got no connection or no end of the events"
+        def messages = getMessages()
+        if (messages == null) {
             return false
         }
+        def events = messages.collect { describe(it) }
         println "received events: ${events}"
 
         def missing = EXPECTED_EVENTS - events
         // for example a second result for testSkip, or any event sent twice
         def unexpected = events.countBy { it }.findAll { event, count ->
-            count > 1 || !(event in EXPECTED_EVENTS || event in ["suite count", "start testSkip"])
+            count > 1 || !(event in EXPECTED_EVENTS || event == "start testSkip")
         }
         def misplaced = EXPECTED_ORDER.findAll { first, second ->
             first in events && second in events && events.indexOf(first) > events.indexOf(second)
@@ -84,12 +82,42 @@ class EventReceiver implements Closeable {
         return !missing && !unexpected && !misplaced
     }
 
-    private List<String> receive() {
-        def events = []
-        server.accept().withCloseable { socket ->
-            socket.inputStream.eachLine("UTF-8") { line -> events << describe(parseMessage(line)) }
+    /** Checks the content of all the messages, for the suite that {@link DetailedMessages} gives for this version. */
+    boolean hasExpectedDetails(String version) {
+        def messages = getMessages()
+        if (messages == null) {
+            return false
         }
-        return events
+        def problems = DetailedMessages.findProblems(version, messages)
+        if (problems) {
+            println "WRONG EVENTS: ${problems.join('\n    ')}"
+        }
+        return !problems
+    }
+
+    /** @return null if the client failed */
+    private List<Map> getMessages() {
+        try {
+            return client.get(5, TimeUnit.SECONDS)
+        } catch (ExecutionException e) {
+            println "WRONG EVENTS: the client failed: ${e.cause}"
+        } catch (TimeoutException e) {
+            println "WRONG EVENTS: the process ended, but the client got no connection or no end of the events"
+        }
+        return null
+    }
+
+    private List<Map> receive() {
+        def messages = []
+        server.accept().withCloseable { socket ->
+            socket.inputStream.eachLine("UTF-8") { line ->
+                def message = parseMessage(line)
+                // fails if the message is malformed
+                describe(message)
+                messages << message
+            }
+        }
+        return messages
     }
 
     /**
@@ -114,7 +142,7 @@ class EventReceiver implements Closeable {
             throw new JsonParseException("No data in the message: ${message}")
         }
         switch (message.type) {
-            case 1: return "suite count"
+            case 1: return "${data.suiteCount as int} suites, ${data.testCount as int} tests"
             case 10: return "suite ${startOrFinish(data.startSuiteRun)} ${data.suiteName}"
             case 100: return "test ${startOrFinish(data.testStart)} ${data.testName}"
             case 1000: return "${status(data.messageType)} ${data.testMethodName}"
@@ -122,7 +150,7 @@ class EventReceiver implements Closeable {
         }
     }
 
-    private static String startOrFinish(isStart) {
+    static String startOrFinish(isStart) {
         // otherwise a message without this flag would be a finish
         if (!(isStart instanceof Boolean)) {
             throw new JsonParseException("Not a boolean: ${isStart}")
@@ -130,7 +158,7 @@ class EventReceiver implements Closeable {
         return isStart ? "start" : "finish"
     }
 
-    private static String status(messageType) {
+    static String status(messageType) {
         switch (messageType) {
             case 1001: return "success"
             case 1002: return "failure"

@@ -272,14 +272,7 @@ public class RemoteTestNG4_4 implements IRemoteTestNG {
     }
 
     private void send(ISuite suite, boolean isStart) {
-      SuiteMessage message;
-      try {
-        message = new SuiteMessage(suite, isStart);
-      } catch (NoSuchMethodError e) {
-        // before 5.13: the suite cannot count its methods
-        message = new SuiteMessage(suite.getName(), isStart, 0);
-      }
-      m_hub.sendMessage(message);
+      m_hub.sendMessage(new SuiteMessage(suite, isStart));
     }
   }
 }

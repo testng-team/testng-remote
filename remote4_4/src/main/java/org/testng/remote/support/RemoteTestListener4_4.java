@@ -47,26 +47,33 @@ class RemoteTestListener4_4 implements ITestListener {
 
   @Override
   public void onTestSuccess(ITestResult result) {
-    m_passed.incrementAndGet();
+    count(m_passed, result);
     send(result);
   }
 
   @Override
   public void onTestFailure(ITestResult result) {
-    m_failed.incrementAndGet();
+    count(m_failed, result);
     send(result);
   }
 
   @Override
   public void onTestSkipped(ITestResult result) {
-    m_skipped.incrementAndGet();
+    count(m_skipped, result);
     send(result);
   }
 
   @Override
   public void onTestFailedButWithinSuccessPercentage(ITestResult result) {
-    m_failedWithinPercentage.incrementAndGet();
+    count(m_failedWithinPercentage, result);
     send(result);
+  }
+
+  /** Before 5.5, TestNG also calls this listener for the configuration methods. */
+  private static void count(AtomicInteger counter, ITestResult result) {
+    if (result.getMethod().isTest()) {
+      counter.incrementAndGet();
+    }
   }
 
   final void send(ITestResult result) {
