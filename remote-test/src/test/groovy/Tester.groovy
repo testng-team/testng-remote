@@ -142,7 +142,7 @@ println ""
 assert !resultSet.isEmpty()
 // failed if there's any OTHER failures
 assert resultSet[-1] == null
-// failed if a version ran without sending the expected events
+// failed if a version sent wrong events or failed to write a report
 assert resultSet[3] == null
 
 def minVer = new Version("2.0")
