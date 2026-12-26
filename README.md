@@ -17,5 +17,6 @@ TestNG Remote - the modules for running TestNG remotely. This is normally used b
 </dependency>
 ```
 
-From 2.0, the `groupId` is `org.testng`. The artifact names do not change. Maven follows the old `groupId`, with a
-warning. Gradle does not follow it for the `shaded` jar, so change it in your build.
+From 2.0, the `groupId` is `org.testng`. The artifact names do not change. Maven follows the old `groupId` of
+the core, of `testng-remote-dist` and of the adapters, with a warning. It does not for `testng-remote-parent` and
+`testng-remote-test`, which are internal. Gradle does not follow it for the `shaded` jar, so change it in your build.

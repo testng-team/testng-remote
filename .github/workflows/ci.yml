@@ -67,6 +67,21 @@ jobs:
       - name: Run the tests of the module for TestNG 7.13 and later
         run: ./mvnw -B -Ptestng8 -pl remote7_13 -am verify
 
+  relocation:
+    name: Relocation from the old groupId
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@v3
+      - name: Set up JDK
+        uses: actions/setup-java@v3
+        with:
+          java-version: '11'
+          distribution: 'temurin'
+
+      - name: Resolve the old coordinates with Maven
+        run: relocation/check.sh
+
   testng2:
     name: TestNG 2.0 to 4.0
     runs-on: ubuntu-22.04
