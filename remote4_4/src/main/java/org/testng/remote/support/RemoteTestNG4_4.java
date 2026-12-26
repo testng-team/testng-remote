@@ -158,8 +158,13 @@ public class RemoteTestNG4_4 extends SuiteFileRemoteTestNG<XmlSuite> {
       args[0] = suite;
       args[1] = test;
       if (types.length > 2) {
-        // since 5.7: skipFailedInvocationCounts, which the runner also reads from the test
-        args[2] = false;
+        try {
+          // since 5.7: skipFailedInvocationCounts, which the runner does not read from the test
+          args[2] = test.skipFailedInvocationCounts();
+        } catch (NoSuchMethodError e) {
+          // before 5.7, where no constructor takes it
+          args[2] = false;
+        }
       }
       if (types.length > 3) {
         args[3] = invokedListeners;
