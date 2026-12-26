@@ -157,11 +157,19 @@ public class TestResultMessage implements IStringMessage {
       // for testng version < 5.5
     }
 
+    String methodName;
+    try {
+      methodName = result.getMethod().getMethodName();
+    } catch (NoSuchMethodError e) {
+      // for testng version < 4.4.7
+      methodName = result.getMethod().getMethod().getName();
+    }
+
     init(MessageHelper.TEST_RESULT + result.getStatus(),
          suiteName,
          testName,
          result.getTestClass().getName(),
-         result.getMethod().getMethodName(),
+         methodName,
          MessageHelper.replaceUnicodeCharactersWithAscii(stackTrace),
          result.getStartMillis(),
          result.getEndMillis(),

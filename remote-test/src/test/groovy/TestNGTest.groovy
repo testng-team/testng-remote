@@ -1,36 +1,6 @@
 import org.testng.remote.RemoteTestNG;
-//import org.testng.annotations.BeforeClass;
-//import org.testng.annotations.AfterClass;
-import org.testng.annotations.Test;
 
-class SimpleTest {
-
-//    @BeforeClass
-//    def setUp() {
-//        println "BeforeClass: setUp"
-//    }
-//
-//    @AfterClass
-//    def tearDown() {
-//        println "AfterClass: tearDown"
-//    }
-
-    @Test
-    void testPass() {
-        println "testPass"
-    }
-
-    @Test
-    void testFail() {
-        throw new AssertionError("Expected failure")
-    }
-
-    @Test(dependsOnMethods = "testFail")
-    void testSkip() {
-        println "testSkip"
-    }
-}
-
+// The test classes have their own files, because TestNG 2.0 and 2.1 have other annotations.
 def DEBUG = false
 
 if (DEBUG) {

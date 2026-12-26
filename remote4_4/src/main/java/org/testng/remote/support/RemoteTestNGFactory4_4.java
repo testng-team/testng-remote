@@ -10,7 +10,7 @@ import com.google.auto.service.AutoService;
 @AutoService(RemoteTestNGFactory.class)
 public class RemoteTestNGFactory4_4 extends AbstractRemoteTestNGFactory {
 
-  private static final VersionRange RANGE = new VersionRange("[4.4.7,5.14.1)");
+  private static final VersionRange RANGE = new VersionRange("[2.4,5.14.1)");
 
   @Override
   public IRemoteTestNG createRemoteTestNG() {

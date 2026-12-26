@@ -1,0 +1,17 @@
+<!DOCTYPE suite SYSTEM "http://beust.com/testng/testng-1.0.dtd" >
+<!-- For the tests of the content of the messages, with TestNG 2.0 and 2.1. -->
+<suite name="Remote" verbose="0">
+
+  <test name="Methods">
+    <classes>
+      <class name="MethodsSample2_0" />
+    </classes>
+  </test>
+
+  <test name="Configuration">
+    <classes>
+      <class name="ConfigurationSample2_0" />
+    </classes>
+  </test>
+
+</suite>

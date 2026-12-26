@@ -37,7 +37,16 @@ public class SuiteMessage implements IStringMessage {
 
   public SuiteMessage(final ISuite suite, final boolean startSuiteRun) {
     m_suiteName = suite.getName();
-    m_testMethodCount = countInvokedMethods(suite);
+    // Not in a method of its own: the object protocol reads the signature of all the methods, and
+    // TestNG 2.0 and 2.1 have no org.testng.ISuite.
+    int methodCount;
+    try {
+      methodCount = suite.getAllInvokedMethods().size();
+    } catch (NoSuchMethodError e) {
+      // for testng version < 5.13
+      methodCount = suite.getInvokedMethods().size();
+    }
+    m_testMethodCount = methodCount;
     m_startSuite = startSuiteRun;
     Collection<ITestNGMethod> excludedMethods = null;
     try {
@@ -53,15 +62,6 @@ public class SuiteMessage implements IStringMessage {
         m_excludedMethods.add(methodName);
         if (m.getDescription() != null) m_descriptions.put(methodName, m.getDescription());
       }
-    }
-  }
-
-  private static int countInvokedMethods(ISuite suite) {
-    try {
-      return suite.getAllInvokedMethods().size();
-    } catch (NoSuchMethodError e) {
-      // for testng version < 5.13
-      return suite.getInvokedMethods().size();
     }
   }
 

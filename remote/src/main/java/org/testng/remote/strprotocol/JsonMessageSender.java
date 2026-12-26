@@ -13,6 +13,7 @@ import java.io.UnsupportedEncodingException;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.InstanceCreator;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
 
@@ -56,7 +57,12 @@ public class JsonMessageSender extends BaseMessageSender {
     MessageType messageType = message.getType();
     writer.name("type").value(messageType.getValue());
     writer.name("data");
-    Gson gson = new GsonBuilder().create();
+    // Without it, Gson looks for a constructor. This loads the types of all of them, and TestNG 2.0
+    // and 2.1 have no org.testng.ITestContext. Gson never calls it, because it only writes here.
+    InstanceCreator<IMessage> noInstance = type -> {
+      throw new UnsupportedOperationException();
+    };
+    Gson gson = new GsonBuilder().registerTypeAdapter(message.getClass(), noInstance).create();
     gson.toJson(message, message.getClass(), writer);
 
     writer.endObject();

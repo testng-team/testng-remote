@@ -15,7 +15,8 @@ import java.util.concurrent.TimeoutException
  */
 class EventReceiver implements Closeable {
 
-    // The events that each version must send exactly once for SimpleTest.
+    // The events that each version must send exactly once for SimpleTest. Before 4.0, TestNG does not tell when a method
+    // starts.
     // Some versions also announce the start of testSkip, so it is not checked.
     static final List<String> EXPECTED_EVENTS = [
             "1 suites, 1 tests",
@@ -60,7 +61,7 @@ class EventReceiver implements Closeable {
     }
 
     /** Checks the events of SimpleTest. */
-    boolean hasExpectedEvents() {
+    boolean hasExpectedEvents(String version) {
         def messages = getMessages()
         if (messages == null) {
             return false
@@ -68,10 +69,12 @@ class EventReceiver implements Closeable {
         def events = messages.collect { describe(it) }
         println "received events: ${events}"
 
-        def missing = EXPECTED_EVENTS - events
+        def isStartUnknown = version in ["2.0", "2.1", "2.4"]
+        def expected = EXPECTED_EVENTS.findAll { !isStartUnknown || !it.startsWith("start ") }
+        def missing = expected - events
         // for example a second result for testSkip, or any event sent twice
         def unexpected = events.countBy { it }.findAll { event, count ->
-            count > 1 || !(event in EXPECTED_EVENTS || event == "start testSkip")
+            count > 1 || !(event in expected || event == "start testSkip" && !isStartUnknown)
         }
         def misplaced = EXPECTED_ORDER.findAll { first, second ->
             first in events && second in events && events.indexOf(first) > events.indexOf(second)

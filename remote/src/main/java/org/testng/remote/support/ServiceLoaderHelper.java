@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 
-import org.testng.TestNGException;
 import org.testng.remote.RemoteTestNG;
+import org.testng.remote.TestNGErrors;
 import org.testng.shaded.osgi.framework.Version;
 
 public final class ServiceLoaderHelper {
@@ -26,7 +26,7 @@ public final class ServiceLoaderHelper {
             }
         }
         if (factories.isEmpty()) {
-            throw new TestNGException(version + " is not a supported TestNG version");
+            throw TestNGErrors.create(version + " is not a supported TestNG version");
         }
         if (factories.size() > 1) {
             System.err.println("[ServiceLoaderHelper] More than one working implementation for '" + version + "', we will use the first one");
@@ -55,7 +55,7 @@ public final class ServiceLoaderHelper {
    * </p>
    * @param version
    * @return
-   * @throws TestNGException if not found
+   * @throws org.testng.TestNGException if not found
    */
   public static RemoteTestNGFactory getFirstQuietly(Version version) {
     ClassLoader cl = RemoteTestNGFactory.class.getClassLoader();
@@ -103,10 +103,10 @@ public final class ServiceLoaderHelper {
 
     if (best == null) {
       if (failure != null) {
-        throw new TestNGException("No loadable adapter accepts TestNG version " + version
+        throw TestNGErrors.create("No loadable adapter accepts TestNG version " + version
             + "; at least one failed to load", failure);
       }
-      throw new TestNGException(version + " is not a supported TestNG version");
+      throw TestNGErrors.create(version + " is not a supported TestNG version");
     }
     return best;
   }

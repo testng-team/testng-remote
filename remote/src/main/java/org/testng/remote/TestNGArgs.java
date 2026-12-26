@@ -5,8 +5,6 @@ import com.beust.jcommander.Parameter;
 import com.beust.jcommander.ParameterDescription;
 import com.beust.jcommander.ParameterException;
 
-import org.testng.TestNGException;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -19,8 +17,8 @@ import java.util.Set;
  *
  * <p>Since 7.13.0, <code>org.testng.CommandLineArgs</code> has no JCommander annotations, and TestNG
  * 9.0 removes the class. So JCommander fills this class instead, and each adapter configures TestNG
- * from it. This class must not name <code>CommandLineArgs</code>: JCommander reads its members by
- * reflection, which fails when a type is missing.
+ * from it. This class must not name <code>CommandLineArgs</code> or <code>TestNGException</code>:
+ * JCommander reads its members by reflection, which fails when a type is missing.
  *
  * <p>Each field has the name of the field of <code>CommandLineArgs</code>, for {@link
  * CommandLineArgsFactory}.
@@ -191,7 +189,7 @@ public class TestNGArgs {
    * <p>Do not change the fields of the result: an adapter also needs to know which options the command
    * line gives, and only this method records that.
    *
-   * @throws TestNGException if TestNG has no such option, or if a value is missing or wrong
+   * @throws org.testng.TestNGException if TestNG has no such option, or if a value is missing or wrong
    */
   public static TestNGArgs parse(String... args) {
     TestNGArgs result = new TestNGArgs();
@@ -199,7 +197,7 @@ public class TestNGArgs {
     try {
       result.m_commander.parse(args);
     } catch (ParameterException e) {
-      throw new TestNGException(e.getMessage(), e);
+      throw TestNGErrors.create(e.getMessage(), e);
     }
     return result;
   }
@@ -230,7 +228,7 @@ public class TestNGArgs {
    * Checks that the command line gives no other option of TestNG than these ones. <code>-debug</code>,
    * <code>-host</code> and <code>-port</code> are always allowed, because testng-remote reads them.
    *
-   * @throws TestNGException if it gives another one
+   * @throws org.testng.TestNGException if it gives another one
    */
   public void allowOnly(String... options) {
     Set<String> allowed = new HashSet<>(Arrays.asList("-debug", "-host", "-port"));
@@ -258,7 +256,7 @@ public class TestNGArgs {
   /**
    * Converts the value of an option, whatever its case.
    *
-   * @throws TestNGException if the type has no such constant
+   * @throws org.testng.TestNGException if the type has no such constant
    */
   public static <E> E toEnum(Class<E> type, String option, String value) {
     for (E constant : type.getEnumConstants()) {
@@ -266,11 +264,11 @@ public class TestNGArgs {
         return constant;
       }
     }
-    throw new TestNGException("Invalid value for the option " + option + ": " + value);
+    throw TestNGErrors.create("Invalid value for the option " + option + ": " + value);
   }
 
   /** Returns the error for an option that the TestNG version in use does not have. */
-  public static TestNGException unsupported(String option) {
-    return new TestNGException("This version of TestNG does not support the option " + option);
+  public static RuntimeException unsupported(String option) {
+    return TestNGErrors.create("This version of TestNG does not support the option " + option);
   }
 }

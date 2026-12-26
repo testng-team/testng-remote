@@ -1,0 +1,11 @@
+<!DOCTYPE suite SYSTEM "http://beust.com/testng/testng-1.0.dtd" >
+<!-- For TestNG 2.4, which already has the package org.testng, but not yet the new address of the DTD. -->
+<suite name="Remote" verbose="0">
+
+  <test name="RemoteTest">
+    <classes>
+      <class name="SimpleTest" />
+    </classes>
+  </test>
+
+</suite>

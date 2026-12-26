@@ -4,12 +4,12 @@ def suite(start) { """{"type":10,"data":{"suiteName":"Remote","startSuiteRun":${
 def test(start) { """{"type":100,"data":{"testName":"RemoteTest","testStart":${start}}}""".toString() }
 def result(type, method) { """{"type":1000,"data":{"messageType":${type},"testMethodName":"${method}"}}""".toString() }
 
-def isAccepted(List<String> lines) {
+def isAccepted(List<String> lines, String version = "7.0.0") {
     return new EventReceiver().withCloseable { receiver ->
         new Socket(InetAddress.loopbackAddress, receiver.port).withCloseable { socket ->
             socket.outputStream.withWriter("UTF-8") { it << lines.join("\n") + "\n" }
         }
-        receiver.hasExpectedEvents()
+        receiver.hasExpectedEvents(version)
     }
 }
 
@@ -48,6 +48,13 @@ def malformed = [
 ]
 
 assert isAccepted(valid)
+
+// TestNG 2.x does not tell when a method starts
+def withoutStarts = valid.findAll { !it.contains("1016") }
+assert isAccepted(withoutStarts, "2.0")
+assert !isAccepted(withoutStarts)
+assert !isAccepted(valid, "2.0")
+
 malformed.each { name, line ->
     println "malformed message: ${name}"
     assert !isAccepted(valid[0..-2] + line): name
