@@ -16,3 +16,6 @@ TestNG Remote - the modules for running TestNG remotely. This is normally used b
   <classifier>shaded</classifier>
 </dependency>
 ```
+
+From 2.0, the `groupId` is `org.testng`. The artifact names do not change. Maven follows the old `groupId`, with a
+warning. Gradle does not follow it for the `shaded` jar, so change it in your build.
