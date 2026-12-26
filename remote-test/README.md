@@ -36,6 +36,7 @@ Some releases are exceptions:
 - With 2.4 to 5.14.0, `-groups` and `-excludegroups` are errors and no test runs: with a suite file, these versions
   would ignore them and run the excluded tests.
 - 5.14.1 to 5.14.9 ignore both options without any error: they use the adapter for TestNG 6.0.
+- `-configfailurepolicy` works since 5.13. Before, it is an error and no test runs, because TestNG does not have it.
 - The tests also skip a few 6.x and 7.x releases: see `versionBlackList` in `Tester.groovy`.
 
 The messages of the oldest releases have less content, because their API does not give it:

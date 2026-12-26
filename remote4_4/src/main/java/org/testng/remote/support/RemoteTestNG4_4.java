@@ -33,7 +33,21 @@ public class RemoteTestNG4_4 extends SuiteFileRemoteTestNG<XmlSuite> {
 
   public RemoteTestNG4_4() {
     // No -groups or -excludegroups: these versions ignore them with suite files.
-    super("-d", "-log", "-usedefaultlisteners");
+    super("-d", "-log", "-usedefaultlisteners", "-configfailurepolicy");
+  }
+
+  /** Refuses an unsupported option here, before the connection to the client. */
+  @Override
+  public void configure(TestNGArgs args) {
+    super.configure(args);
+    if (args.configFailurePolicy != null) {
+      try {
+        TestNG.class.getMethod("setConfigFailurePolicy", String.class);
+      } catch (NoSuchMethodException e) {
+        // before 5.13
+        throw TestNGArgs.unsupported("-configfailurepolicy");
+      }
+    }
   }
 
   @Override
@@ -89,6 +103,10 @@ public class RemoteTestNG4_4 extends SuiteFileRemoteTestNG<XmlSuite> {
           suite.setVerbose(args.verbose);
         }
       }
+    }
+    if (args.configFailurePolicy != null) {
+      // configure() checked that this version has the method
+      result.setConfigFailurePolicy(args.configFailurePolicy);
     }
     setXmlSuites(result, suites);
     // Before 4.0, only this method exists.
