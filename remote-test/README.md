@@ -24,7 +24,7 @@ integration with Eclipse is not verified.
 | --- | --- |
 | 6.0 and later | Compatible: they pass the smoke test. |
 | 5.14.1 to 5.14.10 | Experimental: these tests check them with the adapter for TestNG 6.0, but we do not recommend them. |
-| 4.4.7 to 5.14.0 | Experimental, with the adapter `remote4_4`. It accepts suite files only, not `-testclass` or `-methods`. |
+| 4.4.7 to 5.14.0 | Experimental, with the adapter `remote4_4`. It accepts suite files only, not `-testclass` or `-methods`, and no `-groups` or `-excludegroups`. |
 | 2.4 and 4.0 | Experimental, with the same adapter and the same limits. They are not on Maven Central. |
 | 2.0 and 2.1 | Experimental, with the adapter `remote2_0`. It accepts suite files only, and no `-groups`. They are not on Maven Central. |
 | Other versions before 4.4.7 | Not tested: we do not have their jars. The adapters accept 2.0 and later, so they may work. |
@@ -33,8 +33,9 @@ Some releases are exceptions:
 
 - 5.0, 5.0.1, 5.14.3 and 5.14.5 cannot run any test, because classes are missing from their jars.
 - 5.14.8 is not on Maven Central, so it is not tested.
-- With 2.4 to 5.14.0, `-groups` has no effect, and neither has `-excludegroups` from 4.4.7: these versions use them only
-  with `-testclass`. Before 4.4.7, `-excludegroups` is an error and no test runs, because TestNG does not have it.
+- With 2.4 to 5.14.0, `-groups` and `-excludegroups` are errors and no test runs: with a suite file, these versions
+  would ignore them and run the excluded tests.
+- 5.14.1 to 5.14.9 ignore both options without any error: they use the adapter for TestNG 6.0.
 - `-configfailurepolicy` works since 5.13. Before, it is an error and no test runs, because TestNG does not have it.
 - The tests also skip a few 6.x and 7.x releases: see `versionBlackList` in `Tester.groovy`.
 
