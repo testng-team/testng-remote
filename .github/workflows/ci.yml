@@ -66,3 +66,24 @@ jobs:
 
       - name: Run the tests of the module for TestNG 7.13 and later
         run: ./mvnw -B -Ptestng8 -pl remote7_13 -am verify
+
+  testng5:
+    name: TestNG 5.14 on a recent JDK
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@v3
+      - name: Set up JDK
+        uses: actions/setup-java@v3
+        with:
+          java-version: '21' # some of these versions need --add-opens since Java 16
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Run the integration tests of the experimental versions
+        run: |
+          mkdir -p ~/.groovy
+          cp -f remote-test/src/test/resources/grapeConfig.xml ~/.groovy
+          # same workaround as in the build job
+          rm -rf ~/.m2/repository/org/osgi ~/.m2/repository/junit/junit ~/.m2/repository/com/google/inject/guice
+          ./mvnw -B -e -DskipTests -DskipIntTest=false -Dtestng.versions=5.14.1,5.14.2,5.14.4,5.14.6,5.14.7,5.14.9,5.14.10 install

@@ -1,12 +1,8 @@
 @Grab(group = 'org.osgi', module = 'osgi.core', version = '6.0.0')
 
-import groovy.json.JsonSlurper
 import org.osgi.framework.Version
 
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 
 //
 // global var
@@ -53,35 +49,12 @@ jqueryJar = "${grapeRepoDir}/org.webjars/jquery/jars/jquery-${jqueryVer}.jar"
 bshJar = "${grapeRepoDir}/org.beanshell/bsh/jars/bsh-${bshVer}.jar"
 guiceJar = "${grapeRepoDir}/com.google.inject/guice/jars/guice-${guiceVer}.jar"
 
+// the same JDK as this script, because extraJvmArgs depends on its version
+javaExecutable = System.getProperty("java.home") + "/bin/java"
+
 // a TestNG version that hangs must not block the other ones
 downloadTimeoutSeconds = 300
 testTimeoutSeconds = 120
-
-// The events that each version must send exactly once for SimpleTest.
-// Some versions also announce the start of testSkip, so it is not checked.
-expectedEvents = [
-        "suite start Remote", "suite finish Remote",
-        "test start RemoteTest", "test finish RemoteTest",
-        "start testPass", "success testPass",
-        "start testFail", "failure testFail",
-        "skip testSkip",
-]
-
-// [a, b] when a must come before b. The order of the test methods depends on the version.
-expectedOrder = [
-        ["suite start Remote", "test start RemoteTest"],
-        ["test finish RemoteTest", "suite finish Remote"],
-        ["start testPass", "success testPass"],
-        ["start testFail", "failure testFail"],
-        ["failure testFail", "skip testSkip"],
-        ["start testSkip", "skip testSkip"],
-]
-["start testPass", "start testFail", "start testSkip", "skip testSkip"].each {
-    expectedOrder << ["test start RemoteTest", it]
-}
-["success testPass", "failure testFail", "skip testSkip"].each {
-    expectedOrder << [it, "test finish RemoteTest"]
-}
 
 resultSet = new HashMap<Integer, Set>()
 
@@ -184,19 +157,7 @@ def runTestNGTest(ver) {
         return -1
     }
 
-    // a free port, so that a run never gets the events of another one
-    def server = new ServerSocket(0)
-    def port = server.localPort
-    // returns the events once the process closes the connection
-    def receiver = new FutureTask<List>({
-        def events = []
-        server.accept().withCloseable { socket ->
-            socket.inputStream.eachLine("UTF-8") { line -> events << describe(parseMessage(line)) }
-        }
-        return events
-    })
-    Thread.startDaemon { receiver.run() }
-
+    def receiver = new EventReceiver()
     try {
         def testngJar = "${grapeRepoDir}/org.testng/testng/jars/testng-${ver}.jar"
         if (toVersion(ver.toString()).compareTo(classifierVer) <= 0) {
@@ -222,16 +183,17 @@ def runTestNGTest(ver) {
         //          while testng-remote need to be on front of testng
         //          (since some older version of testng jar contains older version of RemoteTestNG)
         def result = runProcess(testTimeoutSeconds,
-                "java",
+                javaExecutable,
+                *extraJvmArgs(ver),
                 "-classpath", classpath.toString(),
                 "-Dtestng.eclipse.verbose",
                 "-Dtestng.eclipse.debug",
                 "groovy.ui.GroovyMain",
                 scriptFile.absolutePath,
-                "json", "" + port)
+                "json", "" + receiver.port)
         if (result.exitValue == 0) {
             // the exit value is also 0 when no test ran
-            return hasExpectedEvents(receiver) ? 0 : 3
+            return receiver.hasExpectedEvents() ? 0 : 3
         } else {
             def output = result.output
             // the second message is for a jar without version, such as the ones before 5.5
@@ -245,7 +207,7 @@ def runTestNGTest(ver) {
             }
         }
     } finally {
-        server.close()
+        receiver.close()
     }
 }
 
@@ -267,54 +229,6 @@ def runProcess(long timeoutSeconds, String... command) {
     }
     outputReader.join()
     return [exitValue: process.exitValue(), output: output.toString()]
-}
-
-def hasExpectedEvents(FutureTask<List> receiver) {
-    def events
-    try {
-        events = receiver.get(5, TimeUnit.SECONDS)
-    } catch (ExecutionException e) {
-        println "WRONG EVENTS: the client failed: ${e.cause}"
-        return false
-    } catch (TimeoutException e) {
-        println "WRONG EVENTS: the process ended, but the client got no connection or no end of the events"
-        return false
-    }
-    println "received events: ${events}"
-
-    def missing = expectedEvents - events
-    // for example a second result for testSkip, or any event sent twice
-    def unexpected = events.countBy { it }.findAll { event, count ->
-        count > 1 || !(event in expectedEvents || event in ["suite count", "start testSkip"])
-    }
-    def misplaced = expectedOrder.findAll { first, second ->
-        first in events && second in events && events.indexOf(first) > events.indexOf(second)
-    }
-    if (missing || unexpected || misplaced) {
-        println "WRONG EVENTS: missing ${missing}, unexpected ${unexpected}, wrong order ${misplaced}"
-    }
-    return !missing && !unexpected && !misplaced
-}
-
-def parseMessage(String line) {
-    // JsonSlurper ignores what follows a value, but not inside an array
-    def messages = new JsonSlurper().parseText("[" + line + "]")
-    assert messages.size() == 1
-    return messages[0]
-}
-
-// the numbers come from MessageHelper in testng-remote
-def String describe(message) {
-    def data = message.data
-    switch (message.type) {
-        case 1: return "suite count"
-        case 10: return "suite ${data.startSuiteRun ? 'start' : 'finish'} ${data.suiteName}"
-        case 100: return "test ${data.testStart ? 'start' : 'finish'} ${data.testName}"
-        case 1000:
-            def status = [1001: "success", 1002: "failure", 1003: "skip", 1016: "start"][data.messageType]
-            return "${status ?: data.messageType} ${data.testMethodName}"
-        default: return "unknown message ${message}"
-    }
 }
 
 /**
@@ -361,7 +275,7 @@ def downloadTestNG(ver) {
 
     try {
         return runProcess(downloadTimeoutSeconds,
-                "java",
+                javaExecutable,
                 "-classpath", "${groovyJar}:${ivyJar}",
                 "groovy.ui.GroovyMain",
                 grabScriptFile.absolutePath).exitValue
@@ -386,6 +300,13 @@ def needsBsh(ver) {
 // TestNG 6.8.15 uses an internal class of Guice 2. Without it, it finds no test and reports no error.
 def needsGuice(ver) {
     return ver.toString() in ["5.14.1", "5.14.2", "6.8.15"]
+}
+
+// Guice 2, which TestNG 5.14.1 to 5.14.4 use, calls ClassLoader#defineClass. Java 16 and later refuse this.
+def List<String> extraJvmArgs(ver) {
+    def isJdkClosed = new Version(System.getProperty("java.specification.version")).major >= 16
+    return isJdkClosed && ver.toString() in ["5.14.1", "5.14.2", "5.14.4"]
+            ? ["--add-opens", "java.base/java.lang=ALL-UNNAMED"] : []
 }
 
 def Version toVersion(String ver) {

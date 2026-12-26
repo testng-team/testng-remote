@@ -34,19 +34,38 @@
                         <version>3.5.0</version>
                         <executions>
                             <execution>
+                                <id>test-event-receiver</id>
                                 <goals>
                                     <goal>java</goal>
                                 </goals>
                                 <phase>test</phase>
+                                <configuration>
+                                    <arguments>
+                                        <argument>${project.basedir}/src/test/groovy/EventReceiverTest.groovy</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>test-testng-versions</id>
+                                <goals>
+                                    <goal>java</goal>
+                                </goals>
+                                <phase>test</phase>
+                                <configuration>
+                                    <arguments>
+                                        <argument>${project.basedir}/src/test/groovy/Tester.groovy</argument>
+                                    </arguments>
+                                </configuration>
                             </execution>
                         </executions>
                         <configuration>
                             <includeProjectDependencies>false</includeProjectDependencies>
                             <includePluginDependencies>true</includePluginDependencies>
+                            <!-- the scripts find the class EventReceiver there -->
+                            <additionalClasspathElements>
+                                <additionalClasspathElement>${project.basedir}/src/test/groovy</additionalClasspathElement>
+                            </additionalClasspathElements>
                             <mainClass>groovy.ui.GroovyMain</mainClass>
-                            <arguments>
-                                <argument>${project.basedir}/src/test/groovy/Tester.groovy</argument>
-                            </arguments>
                             <systemProperties>
                                 <systemProperty>
                                     <key>PROJECT_BASEDIR</key>
@@ -82,6 +101,12 @@
                                 <groupId>org.apache.ivy</groupId>
                                 <artifactId>ivy</artifactId>
                                 <version>${ivy.version}</version>
+                            </dependency>
+                            <!-- used by EventReceiver -->
+                            <dependency>
+                                <groupId>com.google.code.gson</groupId>
+                                <artifactId>gson</artifactId>
+                                <version>${gson.version}</version>
                             </dependency>
                         </dependencies>
                     </plugin>
