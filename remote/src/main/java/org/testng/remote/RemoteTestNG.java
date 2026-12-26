@@ -238,7 +238,9 @@ public class RemoteTestNG {
       while (resources.hasMoreElements()) {
         URL url = resources.nextElement();
         if (skipJars && isInJar(url)) {
-          p("ignoring jar metadata for an unreleased TestNG: " + url);
+          if (isVerbose()) {
+            p("ignoring jar metadata for an unreleased TestNG: " + url);
+          }
         }
         else if (ver == null) {
           ver = parseVersionFromPom(url);
@@ -283,7 +285,9 @@ public class RemoteTestNG {
       while (resources.hasMoreElements()) {
         URL url = resources.nextElement();
         if (skipJars && isInJar(url)) {
-          p("ignoring jar metadata for an unreleased TestNG: " + url);
+          if (isVerbose()) {
+            p("ignoring jar metadata for an unreleased TestNG: " + url);
+          }
           continue;
         }
         Version ver = parseVersionFromManifest(url, false);
