@@ -66,7 +66,12 @@ public class RemoteTestNG2_0 extends SuiteFileRemoteTestNG<Object> {
     } finally {
       hub.sendMessage(new SuiteMessage(name, false, runningSuite.getInvokedMethods().size()));
     }
-    runningSuite.writeReport();
+    try {
+      runningSuite.writeReport();
+    } catch (Exception e) {
+      // A failed report must not stop the other suites.
+      e.printStackTrace(System.err);
+    }
   }
 
   private static List<?> getTests(Object suite) throws Exception {
