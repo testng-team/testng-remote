@@ -91,7 +91,8 @@ resultSet = new HashMap<Integer, Set>()
 def startTime = System.currentTimeMillis()
 def metadata = new XmlSlurper().parse("https://repo1.maven.org/maven2/org/testng/testng/maven-metadata.xml")
 
-def versionBlackList = ['6.12', '6.13', '6.14.0-RC2', '6.14.0-RC3', '7.0.0-beta2', '7.0.0-beta4', '7.1.0', '7.1.1']
+// 5.14.3 and 5.14.5 lack classes that they need to run any test
+def versionBlackList = ['5.14.3', '5.14.5', '6.12', '6.13', '6.14.0-RC2', '6.14.0-RC3', '7.0.0-beta2', '7.0.0-beta4', '7.1.0', '7.1.1']
 if (System.getProperty('java.version').startsWith('1.7')) {
     versionBlackList.add('7.*')
 }
@@ -161,13 +162,13 @@ assert resultSet[-1] == null
 // failed if a version ran without sending the expected events
 assert resultSet[3] == null
 
-def minVer = new Version("6.0")
+def minVer = new Version("5.14.1")
 resultSet[1].each {
-    // no version >= 6.0 will get error 'unsupported version detected'
+    // no version >= 5.14.1 will get error 'unsupported version detected'
     assert (toVersion(it.toString()).compareTo(minVer) < 0)
 }
 resultSet[2].each {
-    // no version >= 6.5.1 will get error 'NoClassDefFoundError'
+    // no version >= 5.14.1 will get error 'NoClassDefFoundError'
     assert (toVersion(it.toString()).compareTo(minVer) < 0)
 }
 
@@ -190,7 +191,7 @@ def runTestNGTest(ver) {
     def receiver = new FutureTask<List>({
         def events = []
         server.accept().withCloseable { socket ->
-            socket.inputStream.eachLine("UTF-8") { line -> events << new JsonSlurper().parseText(line) }
+            socket.inputStream.eachLine("UTF-8") { line -> events << describe(parseMessage(line)) }
         }
         return events
     })
@@ -271,7 +272,7 @@ def runProcess(long timeoutSeconds, String... command) {
 def hasExpectedEvents(FutureTask<List> receiver) {
     def events
     try {
-        events = receiver.get(5, TimeUnit.SECONDS).collect { describe(it) }
+        events = receiver.get(5, TimeUnit.SECONDS)
     } catch (ExecutionException e) {
         println "WRONG EVENTS: the client failed: ${e.cause}"
         return false
@@ -293,6 +294,13 @@ def hasExpectedEvents(FutureTask<List> receiver) {
         println "WRONG EVENTS: missing ${missing}, unexpected ${unexpected}, wrong order ${misplaced}"
     }
     return !missing && !unexpected && !misplaced
+}
+
+def parseMessage(String line) {
+    // JsonSlurper ignores what follows a value, but not inside an array
+    def messages = new JsonSlurper().parseText("[" + line + "]")
+    assert messages.size() == 1
+    return messages[0]
 }
 
 // the numbers come from MessageHelper in testng-remote
@@ -368,15 +376,16 @@ def needsJquery(ver) {
     return ver.toString() in ["7.4.0", "7.5.1"]
 }
 
-// TestNG 6.0 to 6.3 need BeanShell to run any test
+// TestNG 5.14.1 to 6.3 need BeanShell to run any test
 def needsBsh(ver) {
     def v = toVersion(ver.toString())
-    return v.compareTo(new Version("6.0")) >= 0 && v.compareTo(new Version("6.3.1")) < 0
+    return v.compareTo(new Version("5.14.1")) >= 0 && v.compareTo(new Version("6.3.1")) < 0
 }
 
+// TestNG 5.14.1 and 5.14.2 do not start without Guice.
 // TestNG 6.8.15 uses an internal class of Guice 2. Without it, it finds no test and reports no error.
 def needsGuice(ver) {
-    return ver.toString() == "6.8.15"
+    return ver.toString() in ["5.14.1", "5.14.2", "6.8.15"]
 }
 
 def Version toVersion(String ver) {

@@ -25,6 +25,9 @@ mvn -e -DskipIntTest=false test
 Each version runs a suite with one test that passes, one that fails and one that is skipped. The version passes only if
 the client receives the expected events. The exit code is not enough: it is also 0 when TestNG runs no test.
 
+TestNG 5.14.1 to 5.14.10 are experimental: they work with the adapter for TestNG 6.0, but we do not recommend them.
+5.14.3 and 5.14.5 cannot run any test, because classes are missing from their jars. 5.14.8 is not on Maven Central.
+
 To test only some versions:
 
 ```bash
