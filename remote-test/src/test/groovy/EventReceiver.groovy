@@ -68,9 +68,6 @@ class EventReceiver implements Closeable {
 
         def isStartUnknown = version in ["2.0", "2.1", "2.4"]
         def expected = EXPECTED_EVENTS.findAll { !isStartUnknown || !it.startsWith("start ") }
-        if (!source.hasCounts()) {
-            expected = expected - "1 suites, 1 tests" + "0 suites, 0 tests"
-        }
         def missing = expected - events
         // for example a second result for testSkip, or any event sent twice
         def unexpected = events.countBy { it }.findAll { event, count ->
