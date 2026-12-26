@@ -45,7 +45,7 @@ TestNG Remote runs TestNG in a JVM launched by an IDE (mainly the Eclipse plug-i
 ## Adding an adapter
 
 1. Create `remote<ver>/` from the latest adapter, including its test.
-2. Narrow the previous factory's `VersionRange` (a bare `"7.9"` means 7.9 and up) and give the new one a higher `getOrder()`. Update both POMs' `<name>` ranges and set the new `testng.version`. Start the new factory's `VersionRange` where the previous one now ends, and update any version its test passes. `remote7_9/pom.xml` also tests against TestNG 7.13 and 8; move those runs if the new adapter takes over those versions.
+2. Narrow the previous factory's `VersionRange` (a bare `"7.9"` means 7.9 and up) and give the new one a higher `getOrder()`. Update both POMs' `<name>` ranges and set the new `testng.version`. Start the new factory's `VersionRange` where the previous one now ends, and update any version its test passes. `remote7_9/pom.xml` also tests against TestNG 7.13 and 8; move those runs if the new adapter takes over those versions. Its 7.4.0 and 7.5.1 runs and `RemoteTestNGFactory7_9Test` follow the adapter with the highest order, which gets unreleased builds of unknown version.
 3. Add the module to the root `pom.xml` (`modules` and `dependencyManagement`) and to `dist/pom.xml` (dependency and shade `include`).
 
 ## Release

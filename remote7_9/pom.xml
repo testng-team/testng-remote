@@ -48,6 +48,59 @@
                     </systemPropertyVariables>
                 </configuration>
                 <executions>
+                    <!-- An unreleased 7.4+ build of unknown version runs on this adapter. -->
+                    <execution>
+                        <id>testng-7.4.0</id>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <!-- Surefire skips an execution when only its classpath differs. -->
+                            <systemPropertyVariables>
+                                <testng.routed.here>7.4.0</testng.routed.here>
+                            </systemPropertyVariables>
+                            <!-- It tests options these releases lack. -->
+                            <excludes>
+                                <exclude>**/TestNGArgs7_9Test.java</exclude>
+                            </excludes>
+                            <classpathDependencyExcludes>
+                                <classpathDependencyExclude>org.testng:testng</classpathDependencyExclude>
+                            </classpathDependencyExcludes>
+                            <additionalClasspathDependencies>
+                                <additionalClasspathDependency>
+                                    <groupId>org.testng</groupId>
+                                    <artifactId>testng</artifactId>
+                                    <version>7.4.0</version>
+                                </additionalClasspathDependency>
+                            </additionalClasspathDependencies>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>testng-7.5.1</id>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <!-- Surefire skips an execution when only its classpath differs. -->
+                            <systemPropertyVariables>
+                                <testng.routed.here>7.5.1</testng.routed.here>
+                            </systemPropertyVariables>
+                            <!-- It tests options these releases lack. -->
+                            <excludes>
+                                <exclude>**/TestNGArgs7_9Test.java</exclude>
+                            </excludes>
+                            <classpathDependencyExcludes>
+                                <classpathDependencyExclude>org.testng:testng</classpathDependencyExclude>
+                            </classpathDependencyExcludes>
+                            <additionalClasspathDependencies>
+                                <additionalClasspathDependency>
+                                    <groupId>org.testng</groupId>
+                                    <artifactId>testng</artifactId>
+                                    <version>7.5.1</version>
+                                </additionalClasspathDependency>
+                            </additionalClasspathDependencies>
+                        </configuration>
+                    </execution>
                     <!-- Since 7.13.0, CommandLineArgs has no JCommander annotations. -->
                     <execution>
                         <id>testng-7.13</id>

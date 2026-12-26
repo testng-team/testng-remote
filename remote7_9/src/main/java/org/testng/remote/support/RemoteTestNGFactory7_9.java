@@ -23,6 +23,6 @@ public class RemoteTestNGFactory7_9 extends AbstractRemoteTestNGFactory {
 
   @Override
   public int getOrder() {
-    return 7;
+    return 8;
   }
 }

@@ -93,7 +93,13 @@ public class RemoteTestNGVersionTest {
   @Test
   public void scansTheClasspathWhenTheForeignVersionIsUnparsable() throws Exception {
     // 6.5.1 comes from the pom.properties of the jar on the test classpath.
-    assertDetectedWithForeignVersion("6.5.1", "[WORKING]", Map.of());
+    assertDetectedWithForeignVersion("6.5.1", "unspecified", Map.of());
+  }
+
+  @Test
+  public void ignoresOtherJarsForASplitUnreleasedBuild() throws Exception {
+    assertDetectedWithForeignVersion("null", "[WORKING]", Map.of());
+    assertDetectedWithForeignVersion("6.12.0", "DEV-SNAPSHOT", Map.of());
   }
 
   @Test
@@ -140,6 +146,38 @@ public class RemoteTestNGVersionTest {
   }
 
   @Test
+  public void leavesAWorkingBuildToTheNewestAdapter() throws Exception {
+    // 6.5.1's jar is on the classpath, but it describes another TestNG.
+    assertDetectedFromRebuiltJar("null", ".jar",
+        Map.of(VERSION_CLASS, versionClassBytes("[WORKING]")));
+  }
+
+  @Test
+  public void runsADevSnapshotWithoutMetadataAs612() throws Exception {
+    assertDetectedFromRebuiltJar("6.12.0", ".jar",
+        Map.of(VERSION_CLASS, versionClassBytes("DEV-SNAPSHOT")));
+  }
+
+  @Test
+  public void readsADevSnapshotManifestFromAResourceDirectory() throws Exception {
+    // #36: TestNG's own tests in an IDE, with resources apart from classes.
+    Path jar = Files.createTempFile("testng", ".jar");
+    Path resources = Files.createTempDirectory("resources");
+    Path manifest = resources.resolve(MANIFEST);
+    try {
+      rebuildTestNGJar(jar, Map.of(VERSION_CLASS, versionClassBytes("DEV-SNAPSHOT")));
+      Files.createDirectories(manifest.getParent());
+      Files.write(manifest,
+          manifest("Specification-Title: testng", "Specification-Version: 6.9.13-SNAPSHOT"));
+      assertDetected("6.9.13", jar.toUri().toURL(), resources.toUri().toURL());
+    } finally {
+      for (Path p : List.of(manifest, manifest.getParent(), resources, jar)) {
+        Files.deleteIfExists(p);
+      }
+    }
+  }
+
+  @Test
   public void readsTheManifestWhenThePomIsMalformed() throws Exception {
     assertDetectedWithForeignVersion("6.8.0", "6.14.3",
         Map.of(POM, "version=\\uZZZZ\n".getBytes(StandardCharsets.ISO_8859_1),
@@ -161,6 +199,30 @@ public class RemoteTestNGVersionTest {
           Map.of(MANIFEST, manifest("Class-Path: " + other.getFileName())));
     } finally {
       Files.deleteIfExists(other);
+    }
+  }
+
+  @Test
+  public void classpathScanSkipsAnUnreadableManifest() throws Exception {
+    Path loaded = Files.createTempFile("testng", ".jar");
+    Path bundle79 = Files.createTempFile("testng-7.9.0", ".jar");
+    // A directory: the class loader rejects a jar with such a manifest.
+    Path broken = Files.createTempDirectory("broken");
+    Path manifest = broken.resolve(MANIFEST);
+    try {
+      rebuildTestNGJar(loaded, Map.of());
+      writeJar(bundle79,
+          Map.of(MANIFEST, manifest("Bundle-SymbolicName: org.testng", "Bundle-Version: 7.9.0")));
+      Files.createDirectories(manifest.getParent());
+      Files.writeString(manifest, "no header\r\n");
+      try (URLClassLoader loader = mixedClassLoader(codeSource(TestNG.class),
+          loaded.toUri().toURL(), broken.toUri().toURL(), bundle79.toUri().toURL())) {
+        assertDetected("7.9.0", loader);
+      }
+    } finally {
+      for (Path p : List.of(manifest, manifest.getParent(), broken, loaded, bundle79)) {
+        Files.deleteIfExists(p);
+      }
     }
   }
 
@@ -201,7 +263,7 @@ public class RemoteTestNGVersionTest {
     Method getVersion = remoteTestNG.getDeclaredMethod("getTestNGVersion");
     getVersion.setAccessible(true);
 
-    Assert.assertEquals(getVersion.invoke(null).toString(), expected);
+    Assert.assertEquals(String.valueOf(getVersion.invoke(null)), expected);
   }
 
   // TestNG 6.5.1 classes with the given metadata instead of its own.
