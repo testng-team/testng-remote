@@ -24,6 +24,6 @@ public class RemoteTestNGFactory5_14_1 extends AbstractRemoteTestNGFactory {
 
   @Override
   public int getOrder() {
-    return 1;
+    return 0; // below 6.0, which an unknown version takes
   }
 }

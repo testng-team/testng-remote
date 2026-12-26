@@ -20,16 +20,22 @@ public class RemoteTestNGFactory5_14_1Test {
         .configure(TestNGArgs.parse(new String[] {option, "a", "suite.xml"}));
   }
 
-  @Test
-  public void acceptsTheVersionsThatIgnoreGroups() {
-    assertFactory("5.14.1", true, false);
-    assertFactory("5.14.9", true, false);
-    assertFactory("5.14.10", false, true);
+  @DataProvider
+  public Object[][] selections() {
+    return new Object[][] {
+      {"5.14.1", RemoteTestNGFactory5_14_1.class},
+      {"5.14.9", RemoteTestNGFactory5_14_1.class},
+      {"5.14.10", RemoteTestNGFactory6_0.class},
+      {"6.0", RemoteTestNGFactory6_0.class},
+      // an unknown version takes the newest adapter
+      {null, RemoteTestNGFactory6_0.class},
+    };
   }
 
-  private static void assertFactory(String version, boolean ignoresGroups, boolean filters) {
-    Version v = new Version(version);
-    Assert.assertEquals(new RemoteTestNGFactory5_14_1().accept(v), ignoresGroups, version);
-    Assert.assertEquals(new RemoteTestNGFactory6_0().accept(v), filters, version);
+  @Test(dataProvider = "selections")
+  public void selectsTheFactory(String version, Class<?> expected) {
+    Version v = version == null ? null : new Version(version);
+    Assert.assertEquals(ServiceLoaderHelper.getFirst(v).getClass(), expected);
+    Assert.assertEquals(ServiceLoaderHelper.getFirstQuietly(v).getClass(), expected);
   }
 }
