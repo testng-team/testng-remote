@@ -1,0 +1,11 @@
+<!DOCTYPE suite SYSTEM "http://testng.org/testng-1.0.dtd" >
+<!-- For TestNG before 5.5, which needs a DOCTYPE. With this URL, it reads the DTD from its own jar. -->
+<suite name="Remote" verbose="0">
+
+  <test name="RemoteTest">
+    <classes>
+      <class name="SimpleTest" />
+    </classes>
+  </test>
+
+</suite>

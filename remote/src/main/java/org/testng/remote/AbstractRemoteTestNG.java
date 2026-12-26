@@ -93,7 +93,8 @@ public abstract class AbstractRemoteTestNG extends TestNG implements IRemoteTest
 
   @Override
   public void run() {
-    IMessageSender sender = getMessageSender();
+    IMessageSender sender =
+        MessageSenders.create(m_protocol, m_host, m_serPort, m_port, m_ack);
     final MessageHub msh = new MessageHub(sender);
     msh.setDebug(m_debug);
     int exitCode = 0;
@@ -165,28 +166,6 @@ public abstract class AbstractRemoteTestNG extends TestNG implements IRemoteTest
    */
   protected boolean canRun() {
     return m_suites.size() > 0;
-  }
-
-  private IMessageSender getMessageSender() {
-    if (m_protocol != null) {
-      switch (m_protocol) {
-      case "object":
-        return new SerializedMessageSender(m_host, m_serPort, m_ack);
-      case "string":
-        return new StringMessageSender(m_host, m_port);
-      case "json":
-        return new JsonMessageSender(m_host, m_serPort, m_ack);
-      case "stdout":
-        return new StdoutMessageSender();
-      default:
-        throw new IllegalArgumentException("unrecognized protocol: " + m_protocol);
-      }
-    }
-
-    // fall back to original behaviour
-    return m_serPort != null
-        ? new SerializedMessageSender(m_host, m_serPort, m_ack)
-        : new StringMessageSender(m_host, m_port);
   }
 
   /**

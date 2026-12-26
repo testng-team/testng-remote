@@ -9,7 +9,10 @@ import org.testng.TestNGException;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The command line options of all the TestNG versions that this project supports.
@@ -221,6 +224,24 @@ public class TestNGArgs {
       }
     }
     return false;
+  }
+
+  /**
+   * Checks that the command line gives no other option of TestNG than these ones. <code>-debug</code>,
+   * <code>-host</code> and <code>-port</code> are always allowed, because testng-remote reads them.
+   *
+   * @throws TestNGException if it gives another one
+   */
+  public void allowOnly(String... options) {
+    Set<String> allowed = new HashSet<>(Arrays.asList("-debug", "-host", "-port"));
+    allowed.addAll(Arrays.asList(options));
+    for (ParameterDescription option : givenOptions()) {
+      String[] names = option.getParameter().names();
+      // the suite files have no name
+      if (names.length > 0 && Collections.disjoint(allowed, Arrays.asList(names))) {
+        throw unsupported(option.getLongestName());
+      }
+    }
   }
 
   /** Returns the options of TestNG that the command line gives. */

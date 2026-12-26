@@ -64,8 +64,10 @@ resultSet = new HashMap<Integer, Set>()
 def startTime = System.currentTimeMillis()
 def metadata = new XmlSlurper().parse("https://repo1.maven.org/maven2/org/testng/testng/maven-metadata.xml")
 
-// 5.14.3 and 5.14.5 lack classes that they need to run any test
-def versionBlackList = ['5.14.3', '5.14.5', '6.12', '6.13', '6.14.0-RC2', '6.14.0-RC3', '7.0.0-beta2', '7.0.0-beta4', '7.1.0', '7.1.1']
+// these versions run no test, even without testng-remote:
+//      5.0 and 5.0.1 lack their DTD, and find no test in a class
+//      5.14.3 and 5.14.5 lack classes that they need
+def versionBlackList = ['5.0', '5.0.1', '5.14.3', '5.14.5', '6.12', '6.13', '6.14.0-RC2', '6.14.0-RC3', '7.0.0-beta2', '7.0.0-beta4', '7.1.0', '7.1.1']
 if (System.getProperty('java.version').startsWith('1.7')) {
     versionBlackList.add('7.*')
 }
@@ -135,13 +137,13 @@ assert resultSet[-1] == null
 // failed if a version ran without sending the expected events
 assert resultSet[3] == null
 
-def minVer = new Version("5.14.1")
+def minVer = new Version("4.4.7")
 resultSet[1].each {
-    // no version >= 5.14.1 will get error 'unsupported version detected'
+    // no version >= 4.4.7 will get error 'unsupported version detected'
     assert (toVersion(it.toString()).compareTo(minVer) < 0)
 }
 resultSet[2].each {
-    // no version >= 5.14.1 will get error 'NoClassDefFoundError'
+    // no version >= 4.4.7 will get error 'NoClassDefFoundError'
     assert (toVersion(it.toString()).compareTo(minVer) < 0)
 }
 
@@ -190,7 +192,7 @@ def runTestNGTest(ver) {
                 "-Dtestng.eclipse.debug",
                 "groovy.ui.GroovyMain",
                 scriptFile.absolutePath,
-                "json", "" + receiver.port)
+                "json", "" + receiver.port, needsDoctype(ver) ? "testng-remote-doctype.xml" : "testng-remote.xml")
         if (result.exitValue == 0) {
             // the exit value is also 0 when no test ran
             return receiver.hasExpectedEvents() ? 0 : 3
@@ -290,22 +292,26 @@ def needsJquery(ver) {
     return ver.toString() in ["7.4.0", "7.5.1"]
 }
 
-// TestNG 5.14.1 to 6.3 need BeanShell to run any test
+// TestNG 5.12.1 to 6.3 need BeanShell to run any test
 def needsBsh(ver) {
     def v = toVersion(ver.toString())
-    return v.compareTo(new Version("5.14.1")) >= 0 && v.compareTo(new Version("6.3.1")) < 0
+    return v.compareTo(new Version("5.12.1")) >= 0 && v.compareTo(new Version("6.3.1")) < 0
 }
 
-// TestNG 5.14.1 and 5.14.2 do not start without Guice.
+def needsDoctype(ver) {
+    return toVersion(ver.toString()).compareTo(new Version("5.5")) < 0
+}
+
+// TestNG 5.12.1 to 5.14.2 do not start without Guice.
 // TestNG 6.8.15 uses an internal class of Guice 2. Without it, it finds no test and reports no error.
 def needsGuice(ver) {
-    return ver.toString() in ["5.14.1", "5.14.2", "6.8.15"]
+    return ver.toString() in ["5.12.1", "5.13", "5.13.1", "5.14", "5.14.1", "5.14.2", "6.8.15"]
 }
 
-// Guice 2, which TestNG 5.14.1 to 5.14.4 use, calls ClassLoader#defineClass. Java 16 and later refuse this.
+// Guice 2, which TestNG 5.12.1 to 5.14.4 use, calls ClassLoader#defineClass. Java 16 and later refuse this.
 def List<String> extraJvmArgs(ver) {
     def isJdkClosed = new Version(System.getProperty("java.specification.version")).major >= 16
-    return isJdkClosed && ver.toString() in ["5.14.1", "5.14.2", "5.14.4"]
+    return isJdkClosed && ver.toString() in ["5.12.1", "5.13", "5.13.1", "5.14", "5.14.1", "5.14.2", "5.14.4"]
             ? ["--add-opens", "java.base/java.lang=ALL-UNNAMED"] : []
 }
 

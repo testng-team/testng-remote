@@ -13,9 +13,6 @@ import org.testng.SkipException;
 
 import com.google.gson.annotations.SerializedName;
 
-import static org.testng.internal.Utils.isStringEmpty;
-
-
 /**
  * An <code>IStringMessage</code> implementation for test results events.
  *
@@ -126,7 +123,12 @@ public class TestResultMessage implements IStringMessage {
       instName = result.getInstanceName();
     } catch (NoSuchMethodError e) {
       // for testng version < 6.5.1
-      Object instance = result.getInstance();
+      Object instance = null;
+      try {
+        instance = result.getInstance();
+      } catch (NoSuchMethodError e2) {
+        // for testng version < 5.10
+      }
       // no instance for a method skipped because its dependency failed
       instName = instance == null
           ? result.getTestClass().getName()
@@ -141,6 +143,20 @@ public class TestResultMessage implements IStringMessage {
       paramTypes = result.getMethod().getMethod().getParameterTypes();
     }
 
+    Object[] parameters = null;
+    try {
+      parameters = result.getParameters();
+    } catch (NoSuchMethodError e) {
+      // for testng version < 4.7
+    }
+
+    int currentInvocationCount = 0;
+    try {
+      currentInvocationCount = result.getMethod().getCurrentInvocationCount();
+    } catch (NoSuchMethodError e) {
+      // for testng version < 5.5
+    }
+
     init(MessageHelper.TEST_RESULT + result.getStatus(),
          suiteName,
          testName,
@@ -149,12 +165,12 @@ public class TestResultMessage implements IStringMessage {
          MessageHelper.replaceUnicodeCharactersWithAscii(stackTrace),
          result.getStartMillis(),
          result.getEndMillis(),
-         toString(result.getParameters(), paramTypes),
+         toString(parameters, paramTypes),
          toString(paramTypes),
          MessageHelper.replaceUnicodeCharactersWithAscii(result.getName()),
          MessageHelper.replaceUnicodeCharactersWithAscii(instName),
          result.getMethod().getInvocationCount(),
-         result.getMethod().getCurrentInvocationCount()
+         currentInvocationCount
     );
   }
 
@@ -366,7 +382,7 @@ public class TestResultMessage implements IStringMessage {
       }
       else {
         String tostring= o.toString();
-        if(isStringEmpty(tostring)) {
+        if(tostring == null || tostring.isEmpty()) {
           result.add("\"\"");
         }
         else {
