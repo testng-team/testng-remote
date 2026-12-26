@@ -38,7 +38,7 @@ TestNG Remote runs TestNG in a JVM launched by an IDE (mainly the Eclipse plug-i
 
 ## Constraints
 
-- The core compiles against TestNG 6.5.1 but runs on every version from 6.0 up, older and newer. Don't call APIs that newer versions removed (such as `Maps.newHashMap`); reach version-specific ones by reflection or put the code in an adapter.
+- The core compiles against TestNG 6.5.1 but runs on every version from 6.0 up, older and newer. TestNG 5.14.1 to 5.14.10 also work with `remote6_0`, but only as an experiment. Don't call APIs that newer versions removed (such as `Maps.newHashMap`); reach version-specific ones by reflection or put the code in an adapter.
 - `TestNGArgs` copies TestNG's option list, because `CommandLineArgs` lost its JCommander annotations in 7.13.0. Add each new TestNG option there, and in `RemoteTestNG7_13.configure`.
 - TestNG 9.0 removes `CommandLineArgs`. In the core, only `CommandLineArgsFactory` and the body of `AbstractRemoteTestNG.configure` may name it: a field or a method signature with this type breaks reflection on the class. `RemoteTestNG7_13` must not use it: its tests compare it with `CliConfigurer`, which stays in `testng-cli`.
 - The Eclipse plug-in references the constants at the top of `RemoteTestNG`; changing them breaks it.
