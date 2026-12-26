@@ -10,10 +10,29 @@ which is used for communicating between the runtime testng process and the plugi
 When start the testng process, the testng-remote checks the version of runtime testng 
 and load the corresponding adapter (aka. version specific) to perform the real testing.
 
-As we can see there are lots of releases in the past, it's sort of hard to let testng-remote support all the versions, 
-that's why only testng version >= 6.5.1 are supported.
+There are lots of releases in the past, so testng-remote does not support all of them. These tests check how it behaves
+with each release on Maven Central.
 
-However, we still want to have a view of how will testng-remote behave against the older versions.
+## TestNG versions
+
+| TestNG | Status |
+| --- | --- |
+| 6.0 and later | Supported. |
+| 5.14.1 to 5.14.10 | Experimental: these tests check them with the adapter for TestNG 6.0, but we do not recommend them. |
+| 5.14.0 and older | Not supported: testng-remote stops with an error. |
+
+Some releases are exceptions:
+
+- 5.14.3 and 5.14.5 cannot run any test, because classes are missing from their jars.
+- 5.14.8 is not on Maven Central, so it is not tested.
+- The tests also skip a few 6.x and 7.x releases: see `versionBlackList` in `Tester.groovy`.
+
+Some releases need more than their jar:
+
+- 5.14.1, 5.14.2 and 5.14.4 need `--add-opens java.base/java.lang=ALL-UNNAMED` on Java 16 and later. Without this JVM
+  option, the Guice classes that they contain fail with an `InaccessibleObjectException`. The tests add it only for these
+  versions.
+- 5.14.1, 5.14.2 and 6.8.15 need Guice 2.0 on the classpath, and 5.14.1 to 6.3 need BeanShell.
 
 ## Usage
 
@@ -25,8 +44,7 @@ mvn -e -DskipIntTest=false test
 Each version runs a suite with one test that passes, one that fails and one that is skipped. The version passes only if
 the client receives the expected events. The exit code is not enough: it is also 0 when TestNG runs no test.
 
-TestNG 5.14.1 to 5.14.10 are experimental: they work with the adapter for TestNG 6.0, but we do not recommend them.
-5.14.3 and 5.14.5 cannot run any test, because classes are missing from their jars. 5.14.8 is not on Maven Central.
+`EventReceiverTest.groovy` runs first. It checks that malformed messages make a version fail, and only this one.
 
 To test only some versions:
 

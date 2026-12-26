@@ -1,0 +1,132 @@
+import com.google.gson.Gson
+import com.google.gson.JsonParseException
+import com.google.gson.Strictness
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonToken
+
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+
+/**
+ * The client of one run: it receives the messages of testng-remote, one JSON object per line, and checks the events of
+ * SimpleTest. Any problem with them, such as a malformed message, is a failure of this run only.
+ */
+class EventReceiver implements Closeable {
+
+    // The events that each version must send exactly once for SimpleTest.
+    // Some versions also announce the start of testSkip, so it is not checked.
+    static final List<String> EXPECTED_EVENTS = [
+            "suite start Remote", "suite finish Remote",
+            "test start RemoteTest", "test finish RemoteTest",
+            "start testPass", "success testPass",
+            "start testFail", "failure testFail",
+            "skip testSkip",
+    ]
+
+    // [a, b] when a must come before b. The order of the test methods depends on the version.
+    static final List<List<String>> EXPECTED_ORDER = [
+            ["suite start Remote", "test start RemoteTest"],
+            ["test finish RemoteTest", "suite finish Remote"],
+            ["start testPass", "success testPass"],
+            ["start testFail", "failure testFail"],
+            ["failure testFail", "skip testSkip"],
+            ["start testSkip", "skip testSkip"],
+    ] + ["start testPass", "start testFail", "start testSkip", "skip testSkip"].collect {
+        ["test start RemoteTest", it]
+    } + ["success testPass", "failure testFail", "skip testSkip"].collect {
+        [it, "test finish RemoteTest"]
+    }
+
+    // a free port, so that a run never gets the events of another one
+    private final ServerSocket server = new ServerSocket(0)
+    // returns the events once the process closes the connection
+    private final FutureTask<List<String>> events = new FutureTask<List<String>>({ receive() })
+
+    EventReceiver() {
+        Thread.startDaemon { events.run() }
+    }
+
+    int getPort() {
+        return server.localPort
+    }
+
+    @Override
+    void close() {
+        server.close()
+    }
+
+    boolean hasExpectedEvents() {
+        def events
+        try {
+            events = this.events.get(5, TimeUnit.SECONDS)
+        } catch (ExecutionException e) {
+            println "WRONG EVENTS: the client failed: ${e.cause}"
+            return false
+        } catch (TimeoutException e) {
+            println "WRONG EVENTS: the process ended, but the client got no connection or no end of the events"
+            return false
+        }
+        println "received events: ${events}"
+
+        def missing = EXPECTED_EVENTS - events
+        // for example a second result for testSkip, or any event sent twice
+        def unexpected = events.countBy { it }.findAll { event, count ->
+            count > 1 || !(event in EXPECTED_EVENTS || event in ["suite count", "start testSkip"])
+        }
+        def misplaced = EXPECTED_ORDER.findAll { first, second ->
+            first in events && second in events && events.indexOf(first) > events.indexOf(second)
+        }
+        if (missing || unexpected || misplaced) {
+            println "WRONG EVENTS: missing ${missing}, unexpected ${unexpected}, wrong order ${misplaced}"
+        }
+        return !missing && !unexpected && !misplaced
+    }
+
+    private List<String> receive() {
+        def events = []
+        server.accept().withCloseable { socket ->
+            socket.inputStream.eachLine("UTF-8") { line -> events << describe(parseMessage(line)) }
+        }
+        return events
+    }
+
+    /**
+     * @return the only JSON object of the line. JsonSlurper is not strict enough: it ignores what follows the object.
+     */
+    static Map parseMessage(String line) {
+        def reader = new JsonReader(new StringReader(line))
+        reader.strictness = Strictness.STRICT
+        def message = new Gson().getAdapter(Map).read(reader)
+        if (message == null || reader.peek() != JsonToken.END_DOCUMENT) {
+            throw new JsonParseException("Not exactly one JSON object: ${line}")
+        }
+        return message
+    }
+
+    // the numbers come from MessageHelper in testng-remote
+    private static String describe(Map message) {
+        def data = message.data
+        if (!(data instanceof Map)) {
+            throw new JsonParseException("No data in the message: ${message}")
+        }
+        switch (message.type) {
+            case 1: return "suite count"
+            case 10: return "suite ${data.startSuiteRun ? 'start' : 'finish'} ${data.suiteName}"
+            case 100: return "test ${data.testStart ? 'start' : 'finish'} ${data.testName}"
+            case 1000: return "${status(data.messageType)} ${data.testMethodName}"
+            default: return "unknown message ${message}"
+        }
+    }
+
+    private static String status(messageType) {
+        switch (messageType) {
+            case 1001: return "success"
+            case 1002: return "failure"
+            case 1003: return "skip"
+            case 1016: return "start"
+            default: return "unknown status ${messageType}"
+        }
+    }
+}
