@@ -1,0 +1,25 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.testng</groupId>
+        <artifactId>testng-remote-parent</artifactId>
+        <version>2.0.0-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <!-- The groupId and the name before 2.0. This POM sends the builds that still use them to the new ones. -->
+    <groupId>org.testng.testng-remote</groupId>
+    <artifactId>testng-remote6_10</artifactId>
+    <packaging>pom</packaging>
+    <name>testng-remote6_10 (relocated)</name>
+    <description>Moved to org.testng:testng-remote-6_10</description>
+
+    <distributionManagement>
+        <relocation>
+            <groupId>org.testng</groupId>
+            <artifactId>testng-remote-6_10</artifactId>
+            <message>The artifact is org.testng:testng-remote-6_10 since 2.0.</message>
+        </relocation>
+    </distributionManagement>
+</project>
