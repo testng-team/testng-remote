@@ -4,8 +4,6 @@ import org.testng.Assert;
 import org.testng.TestNG;
 import org.testng.annotations.Test;
 
-import java.io.ByteArrayOutputStream;
-import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,11 +21,13 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
 import java.util.regex.Pattern;
+import javax.tools.ToolProvider;
 
 public class RemoteTestNGVersionTest {
 
   private static final String POM = "META-INF/maven/org.testng/testng/pom.properties";
   private static final String MANIFEST = "META-INF/MANIFEST.MF";
+  private static final String VERSION_CLASS = "org/testng/internal/Version.class";
 
   @Test
   public void detectsTheTestNgJarThatSuppliedTheTestNgClasses() throws Exception {
@@ -68,14 +68,86 @@ public class RemoteTestNGVersionTest {
 
   @Test
   public void usesVersionClassFromElsewhereWhenTheLoadedJarHasNoMetadata() throws Exception {
+    assertDetectedWithForeignVersion("6.9.10", "6.9.10", Map.of());
+  }
+
+  @Test
+  public void prefersVersionClassInTheTestNgJar() throws Exception {
+    assertDetectedFromRebuiltJar("6.9.10", ".jar",
+        Map.of(VERSION_CLASS, versionClassBytes("6.9.10"),
+            MANIFEST, manifest("Specification-Title: testng", "Specification-Version: 6.8")));
+  }
+
+  @Test
+  public void skipsUnparsableMetadata() throws Exception {
+    assertDetectedWithForeignVersion("6.14.3", "6.14.3",
+        Map.of(POM, "version=unspecified\n".getBytes(StandardCharsets.ISO_8859_1)));
+  }
+
+  @Test
+  public void skipsBlankMetadata() throws Exception {
+    assertDetectedWithForeignVersion("6.14.3", "6.14.3",
+        Map.of(MANIFEST, manifest("Specification-Title: testng", "Specification-Version: ")));
+  }
+
+  @Test
+  public void scansTheClasspathWhenTheForeignVersionIsUnparsable() throws Exception {
+    // 6.5.1 comes from the pom.properties of the jar on the test classpath.
+    assertDetectedWithForeignVersion("6.5.1", "[WORKING]", Map.of());
+  }
+
+  @Test
+  public void ignoresMainClassMetadataWhenVersionClassExists() throws Exception {
+    assertDetectedWithForeignVersion("6.14.3", "6.14.3",
+        Map.of(MANIFEST, manifest("Main-Class: org.testng.TestNG",
+            "Implementation-Version: 0.10.1")));
+  }
+
+  @Test
+  public void usesTheTestNgJarWhenVersionClassIsTooNewForTheJvm() throws Exception {
+    byte[] tooNew = versionClassBytes("8.0.0");
+    tooNew[7] = 99; // class file major version
+    Path versionJar = Files.createTempFile("version", ".jar");
+    try {
+      writeJar(versionJar, Map.of(VERSION_CLASS, tooNew));
+      assertDetected("6.5.1", codeSource(TestNG.class), versionJar.toUri().toURL());
+    } finally {
+      Files.deleteIfExists(versionJar);
+    }
+  }
+
+  @Test
+  public void classpathScanIgnoresThe613BundleName() throws Exception {
+    Path loaded = Files.createTempFile("testng", ".jar");
+    Path bundle613 = Files.createTempFile("testng-6.14.3", ".jar");
+    Path bundle79 = Files.createTempFile("testng-7.9.0", ".jar");
+    try {
+      rebuildTestNGJar(loaded, Map.of());
+      writeJar(bundle613,
+          Map.of(MANIFEST, manifest("Bundle-SymbolicName: testng", "Bundle-Version: 6.14.3")));
+      writeJar(bundle79,
+          Map.of(MANIFEST, manifest("Bundle-SymbolicName: org.testng", "Bundle-Version: 7.9.0")));
+      // Without the real TestNG jar, whose pom.properties would win.
+      try (URLClassLoader loader = mixedClassLoader(codeSource(TestNG.class),
+          loaded.toUri().toURL(), bundle613.toUri().toURL(), bundle79.toUri().toURL())) {
+        assertDetected("7.9.0", loader);
+      }
+    } finally {
+      Files.deleteIfExists(loaded);
+      Files.deleteIfExists(bundle613);
+      Files.deleteIfExists(bundle79);
+    }
+  }
+
+  // TestNG.class comes from a jar with the metadata, Version from another jar.
+  private static void assertDetectedWithForeignVersion(String expected, String version,
+      Map<String, byte[]> metadata) throws Exception {
     Path versionJar = Files.createTempFile("version", ".jar");
     Path testngJar = Files.createTempFile("testng", ".jar");
     try {
-      try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(versionJar))) {
-        put(out, "org/testng/internal/Version.class", versionClassBytes("6.9.10"));
-      }
-      rebuildTestNGJar(testngJar, Map.of());
-      assertDetected("6.9.10", versionJar.toUri().toURL(), testngJar.toUri().toURL());
+      writeJar(versionJar, Map.of(VERSION_CLASS, versionClassBytes(version)));
+      rebuildTestNGJar(testngJar, metadata);
+      assertDetected(expected, versionJar.toUri().toURL(), testngJar.toUri().toURL());
     } finally {
       Files.deleteIfExists(versionJar);
       Files.deleteIfExists(testngJar);
@@ -94,13 +166,17 @@ public class RemoteTestNGVersionTest {
   }
 
   private static void assertDetected(String expected, URL... first) throws Exception {
-    try (URLClassLoader loader = mixedClassLoader(first)) {
-      Class<?> remoteTestNG = Class.forName("org.testng.remote.RemoteTestNG", true, loader);
-      Method getVersion = remoteTestNG.getDeclaredMethod("getTestNGVersion");
-      getVersion.setAccessible(true);
-
-      Assert.assertEquals(getVersion.invoke(null).toString(), expected);
+    try (URLClassLoader loader = mixedClassLoader(null, first)) {
+      assertDetected(expected, loader);
     }
+  }
+
+  private static void assertDetected(String expected, ClassLoader loader) throws Exception {
+    Class<?> remoteTestNG = Class.forName("org.testng.remote.RemoteTestNG", true, loader);
+    Method getVersion = remoteTestNG.getDeclaredMethod("getTestNGVersion");
+    getVersion.setAccessible(true);
+
+    Assert.assertEquals(getVersion.invoke(null).toString(), expected);
   }
 
   // TestNG 6.5.1 classes with the given metadata instead of its own.
@@ -109,7 +185,8 @@ public class RemoteTestNGVersionTest {
     try (JarFile source = new JarFile(new File(codeSource(TestNG.class).toURI()));
          JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
       for (JarEntry entry : Collections.list(source.entries())) {
-        if (entry.getName().startsWith("org/testng/") && !entry.isDirectory()) {
+        if (entry.getName().startsWith("org/testng/") && !entry.isDirectory()
+            && !metadata.containsKey(entry.getName())) {
           try (InputStream in = source.getInputStream(entry)) {
             put(out, entry.getName(), in.readAllBytes());
           }
@@ -126,7 +203,7 @@ public class RemoteTestNGVersionTest {
         .getBytes(StandardCharsets.ISO_8859_1);
   }
 
-  private static URLClassLoader mixedClassLoader(URL... first) throws Exception {
+  private static URLClassLoader mixedClassLoader(URL excluded, URL... first) throws Exception {
     List<URL> urls = new ArrayList<URL>();
     // RemoteTestNG must win over the copy bundled in TestNG 6.5.1.
     urls.add(codeSource(RemoteTestNG.class));
@@ -137,8 +214,10 @@ public class RemoteTestNGVersionTest {
       classPath = System.getProperty("java.class.path");
     }
     for (String entry : classPath.split(Pattern.quote(File.pathSeparator))) {
-      if (!entry.isEmpty()) {
-        urls.add(new File(entry).toURI().toURL());
+      URL url = new File(entry).toURI().toURL();
+      if (!entry.isEmpty()
+          && (excluded == null || !url.getPath().equals(excluded.getPath()))) {
+        urls.add(url);
       }
     }
 
@@ -151,15 +230,18 @@ public class RemoteTestNGVersionTest {
     return location;
   }
 
-  private static void writeFakeTestNGJar(Path jar) throws IOException {
+  private static void writeFakeTestNGJar(Path jar) throws Exception {
+    writeJar(jar, Map.of(
+        VERSION_CLASS, versionClassBytes("6.9.10"),
+        POM, "version=6.9.10\n".getBytes(StandardCharsets.ISO_8859_1),
+        MANIFEST, manifest("Specification-Title: testng", "Specification-Version: 6.9.10")));
+  }
+
+  private static void writeJar(Path jar, Map<String, byte[]> entries) throws IOException {
     try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
-      put(out, "org/testng/internal/Version.class", versionClassBytes("6.9.10"));
-      put(out, "META-INF/maven/org.testng/testng/pom.properties",
-          "version=6.9.10\n".getBytes(StandardCharsets.ISO_8859_1));
-      put(out, "META-INF/MANIFEST.MF",
-          ("Manifest-Version: 1.0\r\n"
-              + "Specification-Title: testng\r\n"
-              + "Specification-Version: 6.9.10\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
+      for (Map.Entry<String, byte[]> e : entries.entrySet()) {
+        put(out, e.getKey(), e.getValue());
+      }
     }
   }
 
@@ -169,79 +251,23 @@ public class RemoteTestNGVersionTest {
     jar.closeEntry();
   }
 
-  // Minimal org.testng.internal.Version with public static final String VERSION.
+  // org.testng.internal.Version declaring the given VERSION.
   private static byte[] versionClassBytes(String version) throws IOException {
-    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-    DataOutputStream out = new DataOutputStream(bytes);
-    out.writeInt(0xCAFEBABE);
-    out.writeShort(0);
-    out.writeShort(52);
-    out.writeShort(15);
-
-    out.writeByte(1);
-    out.writeUTF("org/testng/internal/Version"); // 1
-    out.writeByte(7);
-    out.writeShort(1); // 2: Class
-    out.writeByte(1);
-    out.writeUTF("java/lang/Object"); // 3
-    out.writeByte(7);
-    out.writeShort(3); // 4: Class
-    out.writeByte(1);
-    out.writeUTF("VERSION"); // 5
-    out.writeByte(1);
-    out.writeUTF("Ljava/lang/String;"); // 6
-    out.writeByte(1);
-    out.writeUTF("ConstantValue"); // 7
-    out.writeByte(1);
-    out.writeUTF(version); // 8
-    out.writeByte(8);
-    out.writeShort(8); // 9: String
-    out.writeByte(1);
-    out.writeUTF("<init>"); // 10
-    out.writeByte(1);
-    out.writeUTF("()V"); // 11
-    out.writeByte(1);
-    out.writeUTF("Code"); // 12
-    out.writeByte(12);
-    out.writeShort(10);
-    out.writeShort(11); // 13: NameAndType
-    out.writeByte(10);
-    out.writeShort(4);
-    out.writeShort(13); // 14: Methodref
-
-    out.writeShort(0x0021);
-    out.writeShort(2);
-    out.writeShort(4);
-    out.writeShort(0);
-
-    out.writeShort(1);
-    out.writeShort(0x0019);
-    out.writeShort(5);
-    out.writeShort(6);
-    out.writeShort(1);
-    out.writeShort(7);
-    out.writeInt(2);
-    out.writeShort(9);
-
-    out.writeShort(1);
-    out.writeShort(0x0001);
-    out.writeShort(10);
-    out.writeShort(11);
-    out.writeShort(1);
-    out.writeShort(12);
-    out.writeInt(17);
-    out.writeShort(1);
-    out.writeShort(1);
-    out.writeInt(5);
-    out.writeByte(0x2a);
-    out.writeByte(0xb7);
-    out.writeShort(14);
-    out.writeByte(0xb1);
-    out.writeShort(0);
-    out.writeShort(0);
-
-    out.writeShort(0);
-    out.flush();
-    return bytes.toByteArray();
+    Path dir = Files.createTempDirectory("version");
+    Path source = dir.resolve("Version.java");
+    Path compiled = dir.resolve("org/testng/internal/Version.class");
+    try {
+      Files.writeString(source, "package org.testng.internal; public class Version {"
+          + " public static final String VERSION = \"" + version + "\"; }");
+      int status = ToolProvider.getSystemJavaCompiler()
+          .run(null, null, null, "-d", dir.toString(), source.toString());
+      Assert.assertEquals(status, 0);
+      return Files.readAllBytes(compiled);
+    } finally {
+      for (Path p : List.of(compiled, compiled.getParent(), dir.resolve("org/testng"),
+          dir.resolve("org"), source, dir)) {
+        Files.deleteIfExists(p);
+      }
+    }
   }
 }
