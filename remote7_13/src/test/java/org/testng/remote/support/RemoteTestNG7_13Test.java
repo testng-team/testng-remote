@@ -5,6 +5,7 @@ import org.testng.ITestRunnerFactory;
 import org.testng.TestNG;
 import org.testng.annotations.Test;
 import org.testng.remote.RemoteTestNG;
+import org.testng.remote.TestNGArgs;
 
 import test.remote.sample.PassingSample;
 
@@ -27,6 +28,12 @@ public class RemoteTestNG7_13Test extends RemoteTestNG7_9Test {
         return factory;
       }
     };
+  }
+
+  // With `-version`, TestNG 8.0 can get this adapter, but it has no command line check.
+  @Test
+  public void theOlderAdapterConfiguresTestNG() {
+    new RemoteTestNG7_9().configure(TestNGArgs.parse("-testclass", PassingSample.class.getName()));
   }
 
   // TestNG 9.0 removes this class. The new JVM gets a copy of TestNG that does not have it.
