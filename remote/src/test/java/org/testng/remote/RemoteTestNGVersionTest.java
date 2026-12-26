@@ -139,6 +139,38 @@ public class RemoteTestNGVersionTest {
     }
   }
 
+  @Test
+  public void leavesAWorkingBuildToTheNewestAdapter() throws Exception {
+    // 6.5.1's jar is on the classpath, but it describes another TestNG.
+    assertDetectedFromRebuiltJar("null", ".jar",
+        Map.of(VERSION_CLASS, versionClassBytes("[WORKING]")));
+  }
+
+  @Test
+  public void runsADevSnapshotWithoutMetadataAs612() throws Exception {
+    assertDetectedFromRebuiltJar("6.12.0", ".jar",
+        Map.of(VERSION_CLASS, versionClassBytes("DEV-SNAPSHOT")));
+  }
+
+  @Test
+  public void readsADevSnapshotManifestFromAResourceDirectory() throws Exception {
+    // #36: TestNG's own tests in an IDE, with resources apart from classes.
+    Path jar = Files.createTempFile("testng", ".jar");
+    Path resources = Files.createTempDirectory("resources");
+    Path manifest = resources.resolve(MANIFEST);
+    try {
+      rebuildTestNGJar(jar, Map.of(VERSION_CLASS, versionClassBytes("DEV-SNAPSHOT")));
+      Files.createDirectories(manifest.getParent());
+      Files.write(manifest,
+          manifest("Specification-Title: testng", "Specification-Version: 6.9.13-SNAPSHOT"));
+      assertDetected("6.9.13", jar.toUri().toURL(), resources.toUri().toURL());
+    } finally {
+      for (Path p : List.of(manifest, manifest.getParent(), resources, jar)) {
+        Files.deleteIfExists(p);
+      }
+    }
+  }
+
   // TestNG.class comes from a jar with the metadata, Version from another jar.
   private static void assertDetectedWithForeignVersion(String expected, String version,
       Map<String, byte[]> metadata) throws Exception {
@@ -176,7 +208,7 @@ public class RemoteTestNGVersionTest {
     Method getVersion = remoteTestNG.getDeclaredMethod("getTestNGVersion");
     getVersion.setAccessible(true);
 
-    Assert.assertEquals(getVersion.invoke(null).toString(), expected);
+    Assert.assertEquals(String.valueOf(getVersion.invoke(null)), expected);
   }
 
   // TestNG 6.5.1 classes with the given metadata instead of its own.

@@ -84,7 +84,7 @@ public class RemoteTestNG {
     /**
      * Get the version of TestNG on classpath.
      * 
-     * @return the Version of TestNG
+     * @return the Version of TestNG, or {@code null} to use the newest adapter
      * @throws RuntimeException if can't recognize the TestNG version on classpath. 
      */
     private static Version getTestNGVersion() {
@@ -113,11 +113,13 @@ public class RemoteTestNG {
         if (ver == null && isForeign) {
           ver = toVersionOrNull(strVer);
         }
+        // Another jar cannot give the version of an unreleased TestNG; its resource folders can.
+        boolean skipJars = !isForeign && isUnreleased(strVer) && getLocation(TestNG.class) != null;
         if (ver == null) {
-          ver = parseVersionFromPom();
+          ver = parseVersionFromPom(skipJars);
         }
         if (ver == null) {
-          ver = parseVersionFromManifest();
+          ver = parseVersionFromManifest(skipJars);
         }
         if (ver != null) {
           return ver;
@@ -128,13 +130,18 @@ public class RemoteTestNG {
         }
       }
 
-      if (strVer != null && strVer.contains("DEV-SNAPSHOT")) {
-        // #36: for version contains DEV-SNAPSHOT, let ServiceLoaderHelper decide which Factory to use
-        return null;
+      if (isUnreleased(strVer)) {
+        // #36. "[WORKING]" means 7.4+: null selects the newest adapter.
+        // DEV-SNAPSHOT builds without a manifest date from 6.12 to 7.0.
+        return strVer.contains("DEV-SNAPSHOT") ? new Version(6, 12, 0) : null;
       }
 
       throw new RuntimeException("Can't recognize the TestNG version on classpath."
           + " Please make sure that there's a supported TestNG version (aka. >= 6.0.0) on your project.");
+    }
+
+    private static boolean isUnreleased(String strVer) {
+      return strVer != null && (strVer.contains("DEV-SNAPSHOT") || strVer.equals("[WORKING]"));
     }
 
     /**
@@ -214,7 +221,7 @@ public class RemoteTestNG {
      * @return the testng version, or {@code null} if not found.
      * @throws Exception
      */
-    private static Version parseVersionFromPom() throws Exception {
+    private static Version parseVersionFromPom(boolean skipJars) throws Exception {
       p("now trying to parse the version from pom.properties");
 
       // assume this is the same classLoader loading the TestNG classes
@@ -224,7 +231,7 @@ public class RemoteTestNG {
       Version ver = null;
       while (resources.hasMoreElements()) {
         URL url = resources.nextElement();
-        if (ver == null) {
+        if (ver == null && !(skipJars && isInJar(url))) {
           ver = parseVersionFromPom(url);
         }
         else {
@@ -255,20 +262,25 @@ public class RemoteTestNG {
      * @return the testng version, or {@code null} if not found.
      * @throws Exception
      */
-    private static Version parseVersionFromManifest() throws Exception {
+    private static Version parseVersionFromManifest(boolean skipJars) throws Exception {
       p("now trying to parse the version from MANIFEST.MF");
 
       ClassLoader cl = RemoteTestNG.class.getClassLoader();
 
       Enumeration<URL> resources = cl.getResources("META-INF/MANIFEST.MF");
       while (resources.hasMoreElements()) {
-        Version ver = parseVersionFromManifest(resources.nextElement(), false);
+        URL url = resources.nextElement();
+        Version ver = skipJars && isInJar(url) ? null : parseVersionFromManifest(url, false);
         if (ver != null) {
           return ver;
         }
       }
 
       return null;
+    }
+
+    private static boolean isInJar(URL url) {
+      return "jar".equals(url.getProtocol());
     }
 
     // TestNG's own jar overrides Version, so only metadata naming TestNG counts there.
