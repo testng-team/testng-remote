@@ -1,0 +1,35 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- A build that still uses the groupId before 2.0. Not a module: check.sh runs it. -->
+    <groupId>org.testng.remote.check</groupId>
+    <artifactId>relocation-check</artifactId>
+    <version>1</version>
+    <packaging>pom</packaging>
+
+    <properties>
+        <!-- check.sh sets artifact, classifier and remote.version -->
+        <classifier/>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.testng.testng-remote</groupId>
+            <artifactId>${artifact}</artifactId>
+            <version>${remote.version}</version>
+            <classifier>${classifier}</classifier>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-dependency-plugin</artifactId>
+                    <version>3.8.1</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+</project>

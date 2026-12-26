@@ -42,7 +42,7 @@ ivyJar = "${mvnRepoDir}/org/apache/ivy/ivy/${ivyVer}/ivy-${ivyVer}.jar"
 
 grapeRepoDir = System.getenv("HOME") + "/.groovy/grapes"
 
-remoteTestngJar = "${grapeRepoDir}/org.testng.testng-remote/testng-remote-dist/jars/testng-remote-dist-${testngRemoteVer}-shaded.jar"
+remoteTestngJar = "${grapeRepoDir}/org.testng/testng-remote-dist/jars/testng-remote-dist-${testngRemoteVer}-shaded.jar"
 jcmdJar = "${grapeRepoDir}/com.beust/jcommander/jars/jcommander-${jcmdVer}.jar"
 slf4jJar = "${grapeRepoDir}/org.slf4j/slf4j-api/jars/slf4j-api-${slf4jVer}.jar"
 jqueryJar = "${grapeRepoDir}/org.webjars/jquery/jars/jquery-${jqueryVer}.jar"
@@ -128,7 +128,7 @@ resultSet.each {
             println it.key + " - NoClassDefFoundError:"
             break;
         case 3:
-            println it.key + " - WRONG EVENTS:"
+            println it.key + " - WRONG EVENTS OR FAILED REPORT:"
             break;
         default:
             println it.key + " - OTHERS:"
@@ -142,7 +142,7 @@ println ""
 assert !resultSet.isEmpty()
 // failed if there's any OTHER failures
 assert resultSet[-1] == null
-// failed if a version ran without sending the expected events
+// failed if a version sent wrong events or failed to write a report
 assert resultSet[3] == null
 
 def minVer = new Version("2.0")
@@ -159,7 +159,7 @@ resultSet[2].each {
  * run the testng test with groovy in a separate process
  *
  * @param ver the testng version
- * @return 0 - success; 1 - unsupported version detected; 2 - NoClassDefFoundError; 3 - wrong events; -1 - others;
+ * @return 0 - success; 1 - unsupported version detected; 2 - NoClassDefFoundError; 3 - wrong events or failed report; -1 - others;
  */
 def runTestNGTest(ver) {
     try {
@@ -237,8 +237,9 @@ def runSuite(ver, String suiteFile, String protocol = "json", Closure<Boolean> i
                 scriptFile.absolutePath,
                 protocol, "" + receiver.port, suiteFile)
         if (result.exitValue == 0) {
-            // the exit value is also 0 when no test ran
-            return isExpected(receiver) ? 0 : 3
+            // the exit value is also 0 when no test ran, or when remote2_0 fails to write a report
+            def reportFailed = result.output.contains("Failed to write the report of suite")
+            return isExpected(receiver) && !reportFailed ? 0 : 3
         } else {
             def output = result.output
             // the second message is for a jar without version, such as the ones before 5.5
@@ -303,7 +304,7 @@ def downloadTestNG(ver) {
 
         w << "@Grab(group = 'com.beust', module = 'jcommander', version = '${jcmdVer}')" + "\n"
         w << "@Grab(group = 'org.slf4j', module = 'slf4j-api', version = '${slf4jVer}')" + "\n"
-        w << "@Grab(group = 'org.testng.testng-remote', module = 'testng-remote-dist', version = '${testngRemoteVer}', classifier = 'shaded')" + "\n"
+        w << "@Grab(group = 'org.testng', module = 'testng-remote-dist', version = '${testngRemoteVer}', classifier = 'shaded')" + "\n"
 
         if (needsJquery(ver)) {
             w << "@Grab(group = 'org.webjars', module = 'jquery', version = '${jqueryVer}')" + "\n"
