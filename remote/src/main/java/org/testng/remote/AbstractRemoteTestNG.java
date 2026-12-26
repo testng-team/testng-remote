@@ -73,7 +73,8 @@ public abstract class AbstractRemoteTestNG extends TestNG implements IRemoteTest
   }
 
   /**
-   * Configures TestNG from the command line, and checks that it selects something to run.
+   * Configures TestNG from the command line. Where TestNG has the check, it also refuses a command
+   * line that selects nothing to run.
    *
    * <p>This implementation is for the TestNG versions before 7.13. The later ones deprecate {@link
    * CommandLineArgs}, and TestNG 9.0 removes it.
