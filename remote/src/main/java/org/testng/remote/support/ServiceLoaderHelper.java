@@ -2,15 +2,13 @@ package org.testng.remote.support;
 
 import java.io.*;
 import java.net.URL;
-import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
-import java.util.jar.JarEntry;
-import java.util.jar.JarFile;
 
 import org.testng.TestNGException;
 import org.testng.remote.RemoteTestNG;
@@ -50,10 +48,10 @@ public final class ServiceLoaderHelper {
   }
 
   /**
-   * Get the first RemoteTestNGFactory on classpath.
+   * Get the RemoteTestNGFactory with the highest order on classpath.
    * <p>
-   * this implementation is diff with {@link #getFirst(Version)} that 
-   * it scans the JARs on the classpath, and parse the services file manually.
+   * Unlike {@link #getFirst(Version)}, it reads the services files itself and
+   * skips broken entries.
    * </p>
    * @param version
    * @return
@@ -61,44 +59,63 @@ public final class ServiceLoaderHelper {
    */
   public static RemoteTestNGFactory getFirstQuietly(Version version) {
     ClassLoader cl = RemoteTestNGFactory.class.getClassLoader();
-    if (cl instanceof URLClassLoader) {
-      for (URL url : ((URLClassLoader) cl).getURLs()) {
-        File f = new File(url.getFile());
-        // only check for jar file name starts with 'testng-remote'
-        if (f.isFile() && f.getName().startsWith("testng-remote")) {
-          try (JarFile jarFile = new JarFile(f)) {
-            JarEntry entry = jarFile.getJarEntry("META-INF/services/" + RemoteTestNGFactory.class.getName());
-            if (entry != null) {
-              ArrayList<String> names = new ArrayList<>();
+    List<String> names = new ArrayList<>();
+    Throwable failure = null;
+    try {
+      for (URL url : Collections.list(
+          cl.getResources("META-INF/services/" + RemoteTestNGFactory.class.getName()))) {
+        try (BufferedReader r = new BufferedReader(
+            new InputStreamReader(url.openStream(), StandardCharsets.UTF_8))) {
+          int lc = 1;
+          while ((lc = parseLine(RemoteTestNGFactory.class, url, r, lc, names)) >= 0) {
+            // noop
+          }
+        } catch (IOException | ServiceConfigurationError ex) {
+          report("using the entries read before the error in " + url, ex);
+          failure = ex;
+        }
+      }
+    } catch (IOException ex) {
+      report("cannot list the services files", ex);
+      failure = ex;
+    }
 
-              try (BufferedReader r = new BufferedReader(
-                  new InputStreamReader(jarFile.getInputStream(entry), "utf-8"))) {
-                int lc = 1;
-                while ((lc = parseLine(RemoteTestNGFactory.class, url, r, lc, names)) >= 0) {
-                  // noop
-                }
-
-                for (String name : names) {
-                  Class<?> c = Class.forName(name, false, cl);
-                  RemoteTestNGFactory factory = (RemoteTestNGFactory) c.newInstance();
-                  if (factory.accept(version)) {
-                    return factory;
-                  }
-                }
-              }
-            }
-          } catch (TestNGException ex) {
-            throw ex;
-          } catch (Exception ex) {
-            if (RemoteTestNG.isDebug()) {
-              ex.printStackTrace();
-            }
+    RemoteTestNGFactory best = null;
+    int bestOrder = 0;
+    for (String name : names) {
+      try {
+        // Check the type first, so no other class gets constructed.
+        RemoteTestNGFactory factory = Class.forName(name, false, cl)
+            .asSubclass(RemoteTestNGFactory.class)
+            .newInstance();
+        if (factory.accept(version)) {
+          int order = factory.getOrder();
+          if (best == null || order > bestOrder) {
+            best = factory;
+            bestOrder = order;
           }
         }
+      } catch (Exception | LinkageError | ServiceConfigurationError | AssertionError ex) {
+        report("skipping " + name, ex);
+        failure = ex;
       }
     }
 
-    throw new TestNGException(version + " is not a supported TestNG version");
+    if (best == null) {
+      if (failure != null) {
+        throw new TestNGException("No loadable adapter accepts TestNG version " + version
+            + "; at least one failed to load", failure);
+      }
+      throw new TestNGException(version + " is not a supported TestNG version");
+    }
+    return best;
+  }
+
+  private static void report(String what, Throwable cause) {
+    System.err.println("[ServiceLoaderHelper] " + what + ": " + cause);
+    if (RemoteTestNG.isDebug()) {
+      cause.printStackTrace();
+    }
   }
 
   // Parse a single line from the given configuration file, adding the name

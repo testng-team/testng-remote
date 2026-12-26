@@ -39,7 +39,7 @@ TestNG Remote runs TestNG in a JVM launched by an IDE (mainly the Eclipse plug-i
 - `TestNGArgs` copies TestNG's option list, because `CommandLineArgs` lost its JCommander annotations in 7.13.0. Add each new TestNG option there.
 - The Eclipse plug-in references the constants at the top of `RemoteTestNG`; changing them breaks it.
 - Gson and JCommander are shaded into the core and relocated under `org.testng.shaded`. `org.testng.shaded.osgi.framework` is vendored source for version ranges.
-- Keep factory version ranges disjoint. `getOrder()` (highest wins) breaks ties only on the `ServiceLoader` path, not in the fallback jar scan.
+- Keep factory version ranges disjoint. `getOrder()` (highest wins) breaks ties, both through `ServiceLoader` and in the fallback jar scan.
 - Adapter tests subclass `test.remote.RemoteTest` from the core test-jar and read XML from `remote/target/test-classes`.
 
 ## Adding an adapter
