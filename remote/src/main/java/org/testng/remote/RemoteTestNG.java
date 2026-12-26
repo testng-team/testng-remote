@@ -14,6 +14,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.net.URL;
+import java.net.URLClassLoader;
+import java.net.URLConnection;
 import java.security.CodeSource;
 import java.util.Arrays;
 import java.util.Enumeration;
@@ -32,6 +34,9 @@ public class RemoteTestNG {
     public static final String PROPERTY_DEBUG = "testng.eclipse.debug";
     public static final String PROPERTY_VERBOSE = "testng.eclipse.verbose";
     // End of Eclipse constants.
+
+    private static final String POM_PROPERTIES =
+        "META-INF/maven/org.testng/testng/pom.properties";
 
     private static boolean m_debug;
 
@@ -84,31 +89,42 @@ public class RemoteTestNG {
      */
     private static Version getTestNGVersion() {
       String strVer = null;
+      // Version may come from another jar than TestNG; then trust TestNG's own jar first.
+      boolean isForeign = false;
       try {
-         strVer = getVersionFromClass();
-         return toVersion(strVer);
-      } catch (Exception e) {
+        Class<?> clazz = Class.forName("org.testng.internal.Version");
+        isForeign = !isFromTestNGCodeSource(clazz);
+        strVer = getVersionFromClass(clazz);
+        if (!isForeign) {
+          return toVersion(strVer);
+        }
+      } catch (Exception | LinkageError e) {
+        // LinkageError: Version may come from a jar built for a newer Java.
         p("failed to get TestNG version from class: " + e.getClass().getCanonicalName() + ": "
             + e.getMessage());
         if (isVerbose()) {
           e.printStackTrace();
         }
+      }
 
-        Version ver = null;
-        try {
-          ver = parseVersionFromPom();
-
-          if (ver == null) {
-            ver = parseVersionFromManifest();
-          }
-        } catch (Exception ex) {
-          if (isDebug()) {
-            ex.printStackTrace();
-          }
+      try {
+        Version ver = parseVersionFromTestNGJar();
+        // Split builds keep Version apart from TestNG, with no metadata in TestNG's location.
+        if (ver == null && isForeign) {
+          ver = toVersionOrNull(strVer);
         }
-
+        if (ver == null) {
+          ver = parseVersionFromPom();
+        }
+        if (ver == null) {
+          ver = parseVersionFromManifest();
+        }
         if (ver != null) {
           return ver;
+        }
+      } catch (Exception ex) {
+        if (isDebug()) {
+          ex.printStackTrace();
         }
       }
 
@@ -131,17 +147,67 @@ public class RemoteTestNG {
      * @return
      * @throws Exception
      */
-    private static String getVersionFromClass() throws Exception {
-      @SuppressWarnings("rawtypes")
-      Class clazz = Class.forName("org.testng.internal.Version");
+    private static String getVersionFromClass(Class<?> clazz) throws Exception {
       if (isDebug()) {
-        CodeSource codeSource = clazz.getProtectionDomain().getCodeSource();
-        if (codeSource != null) {
-          p("loaded class " + clazz.getCanonicalName() + " at " + codeSource.getLocation());
-        }
+        logCodeSource(clazz);
+        logCodeSource(TestNG.class);
       }
       Field field = clazz.getDeclaredField("VERSION");
       return (String) field.get(null);
+    }
+
+    private static void logCodeSource(Class<?> clazz) {
+      CodeSource codeSource = clazz.getProtectionDomain().getCodeSource();
+      if (codeSource != null) {
+        p("loaded class " + clazz.getCanonicalName() + " at " + codeSource.getLocation());
+      }
+    }
+
+    private static URL getLocation(Class<?> clazz) {
+      CodeSource codeSource = clazz.getProtectionDomain().getCodeSource();
+      return codeSource == null ? null : codeSource.getLocation();
+    }
+
+    private static boolean isFromTestNGCodeSource(Class<?> clazz) {
+      URL testng = getLocation(TestNG.class);
+      URL other = getLocation(clazz);
+      return testng == null || other == null || testng.toString().equals(other.toString());
+    }
+
+    /**
+     * Look up a resource in the same jar/directory that provided the loaded TestNG classes,
+     * so another TestNG jar on the classpath cannot supply the version.
+     */
+    private static URL findTestNGResource(String resourceName) throws IOException {
+      URL location = getLocation(TestNG.class);
+      if (location == null) {
+        return null;
+      }
+      try (URLClassLoader loader = new URLClassLoader(new URL[] {location}, null)) {
+        URL url = loader.findResource(resourceName);
+        // The loader also follows the jar's manifest Class-Path.
+        return url != null && isWithin(url, location) ? url : null;
+      }
+    }
+
+    private static boolean isWithin(URL url, URL location) {
+      String resource = url.toString();
+      return resource.startsWith("jar:" + location + "!/") || resource.startsWith(location.toString());
+    }
+
+    private static Version parseVersionFromTestNGJar() throws IOException {
+      Version ver = null;
+      URL pom = findTestNGResource(POM_PROPERTIES);
+      if (pom != null) {
+        ver = parseVersionFromPom(pom);
+      }
+      if (ver == null) {
+        URL manifest = findTestNGResource("META-INF/MANIFEST.MF");
+        if (manifest != null) {
+          ver = parseVersionFromManifest(manifest, true);
+        }
+      }
+      return ver;
     }
 
     /**
@@ -160,19 +226,12 @@ public class RemoteTestNG {
       // assume this is the same classLoader loading the TestNG classes
       ClassLoader cl = RemoteTestNG.class.getClassLoader();
 
-      Enumeration<URL> resources = cl.getResources(
-          "META-INF/maven/org.testng/testng/pom.properties");
+      Enumeration<URL> resources = cl.getResources(POM_PROPERTIES);
       Version ver = null;
       while (resources.hasMoreElements()) {
         URL url = resources.nextElement();
         if (ver == null) {
-          Properties props = new Properties();
-          try (InputStream in = url.openStream()) {
-            props.load(in);
-          }
-  
-          p("parsing TestNG version at " + url);
-          ver = toVersion(props.getProperty("version"));
+          ver = parseVersionFromPom(url);
         }
         else {
           p("find more testng pom.properties but ignored: " + url);
@@ -180,6 +239,18 @@ public class RemoteTestNG {
       }
 
       return ver;
+    }
+
+    private static Version parseVersionFromPom(URL url) throws IOException {
+      Properties props = new Properties();
+      try (InputStream in = openUncached(url)) {
+        props.load(in);
+      } catch (IOException | IllegalArgumentException e) {
+        p("ignoring unreadable " + url + ": " + e.getMessage());
+        return null;
+      }
+      p("parsing TestNG version at " + url);
+      return toVersionOrNull(props.getProperty("version"));
     }
 
     /**
@@ -200,26 +271,51 @@ public class RemoteTestNG {
 
       Enumeration<URL> resources = cl.getResources("META-INF/MANIFEST.MF");
       while (resources.hasMoreElements()) {
-        URL url = resources.nextElement();
-        Manifest mf = new Manifest(url.openStream());
-        Attributes mainAttrs = mf.getMainAttributes();
-        if ("testng".equals(mainAttrs.getValue("Specification-Title"))) {
-          p("parsing TestNG version at " + url);
-          return toVersion(mainAttrs.getValue("Specification-Version"));
-        }
-
-        if ("org.testng".equals(mainAttrs.getValue("Bundle-SymbolicName"))) {
-          p("parsing TestNG version at " + url);
-          return toVersion(mainAttrs.getValue("Bundle-Version"));
-        }
-
-        if ("org.testng.TestNG".equals(mainAttrs.getValue("Main-Class"))) {
-          p("parsing TestNG version at " + url);
-          return toVersion(mainAttrs.getValue("Implementation-Version"));
+        Version ver = parseVersionFromManifest(resources.nextElement(), false);
+        if (ver != null) {
+          return ver;
         }
       }
 
       return null;
+    }
+
+    // TestNG's own jar overrides Version, so only metadata naming TestNG counts there.
+    private static Version parseVersionFromManifest(URL url, boolean isTestNGJar)
+        throws IOException {
+      Attributes mainAttrs;
+      try (InputStream in = openUncached(url)) {
+        mainAttrs = new Manifest(in).getMainAttributes();
+      } catch (IOException e) {
+        p("ignoring unreadable " + url + ": " + e.getMessage());
+        return null;
+      }
+      if ("testng".equals(mainAttrs.getValue("Specification-Title"))) {
+        p("parsing TestNG version at " + url);
+        return toVersionOrNull(mainAttrs.getValue("Specification-Version"));
+      }
+
+      // 6.13.x names the bundle "testng".
+      String bundle = mainAttrs.getValue("Bundle-SymbolicName");
+      if ("org.testng".equals(bundle) || (isTestNGJar && "testng".equals(bundle))) {
+        p("parsing TestNG version at " + url);
+        return toVersionOrNull(mainAttrs.getValue("Bundle-Version"));
+      }
+
+      // A jar that only wraps TestNG.class may carry its own Implementation-Version.
+      if (!isTestNGJar && "org.testng.TestNG".equals(mainAttrs.getValue("Main-Class"))) {
+        p("parsing TestNG version at " + url);
+        return toVersionOrNull(mainAttrs.getValue("Implementation-Version"));
+      }
+
+      return null;
+    }
+
+    // A cached jar stays open, which locks the file on Windows.
+    private static InputStream openUncached(URL url) throws IOException {
+      URLConnection connection = url.openConnection();
+      connection.setUseCaches(false);
+      return connection.getInputStream();
     }
 
     private static void initAndRun(IRemoteTestNG remoteTestNg, String[] args, CommandLineArgs cla, RemoteArgs ra,
@@ -279,6 +375,18 @@ public class RemoteTestNG {
 
     private static void p(String s) {
       System.out.println("[RemoteTestNG] " + s);
+    }
+
+    private static Version toVersionOrNull(String strVer) {
+      if (strVer == null || strVer.isBlank()) {
+        return null;
+      }
+      try {
+        return toVersion(strVer);
+      } catch (IllegalArgumentException e) {
+        p("ignoring unparsable TestNG version: " + strVer);
+        return null;
+      }
     }
 
     static Version toVersion(String strVer) {
