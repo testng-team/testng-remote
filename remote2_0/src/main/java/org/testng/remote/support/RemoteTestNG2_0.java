@@ -66,14 +66,7 @@ public class RemoteTestNG2_0 extends SuiteFileRemoteTestNG<Object> {
     } finally {
       hub.sendMessage(new SuiteMessage(name, false, runningSuite.getInvokedMethods().size()));
     }
-    try {
-      runningSuite.writeReport();
-    } catch (Exception e) {
-      // A failed report must not stop the other suites.
-      // Tester.groovy looks for this line.
-      System.err.println("Failed to write the report of suite " + name);
-      e.printStackTrace(System.err);
-    }
+    runningSuite.writeReport();
   }
 
   private static List<?> getTests(Object suite) throws Exception {

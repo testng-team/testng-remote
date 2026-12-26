@@ -9,6 +9,9 @@ public class Parser {
   }
 
   public XmlSuite parse() {
+    if ("unparsable".equals(m_file)) {
+      throw new IllegalStateException("broken suite file");
+    }
     return new XmlSuite(m_file);
   }
 }
