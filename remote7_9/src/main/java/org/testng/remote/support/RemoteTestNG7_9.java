@@ -4,6 +4,10 @@ import org.testng.ITestRunnerFactory;
 import org.testng.remote.AbstractRemoteTestNG;
 import org.testng.remote.strprotocol.MessageHub;
 
+import java.util.Arrays;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 /**
  * Runs TestNG 7.9 and later.
  *
@@ -41,8 +45,16 @@ public class RemoteTestNG7_9 extends AbstractRemoteTestNG {
   // TestNG reads this property once, before the run.
   private static void callRemoteListenersLast() {
     String key = "testng.preferential.listeners.package";
-    // Keep the user's packages, or TestNG's default for IntelliJ.
-    String packages = System.getProperty(key, "com.intellij.rt.*");
-    System.setProperty(key, packages + "," + RemoteTestListener7_9.class.getPackageName() + ".*");
+    System.setProperty(key, preferentialPackages(System.getProperty(key)));
+  }
+
+  // Keeps the user's packages, or TestNG's default for IntelliJ.
+  static String preferentialPackages(String current) {
+    String packages = current == null ? "com.intellij.rt.*" : current;
+    // TestNG matches by substring, so a blank entry would match every listener.
+    return Stream.concat(
+            Arrays.stream(packages.split(",")).filter(name -> !name.isBlank()),
+            Stream.of(RemoteTestListener7_9.class.getPackageName() + ".*"))
+        .collect(Collectors.joining(","));
   }
 }

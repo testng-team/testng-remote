@@ -41,6 +41,19 @@ import java.util.concurrent.TimeUnit;
 
 public class RemoteTestNG7_9Test {
 
+  @Test
+  public void keepsThePreferentialPackagesOfTheUser() {
+    String remote = "org.testng.remote.support.*";
+
+    Assert.assertEquals(
+        RemoteTestNG7_9.preferentialPackages(null), "com.intellij.rt.*," + remote);
+    Assert.assertEquals(
+        RemoteTestNG7_9.preferentialPackages("com.acme.*,org.acme"), "com.acme.*,org.acme," + remote);
+    Assert.assertEquals(RemoteTestNG7_9.preferentialPackages(""), remote);
+    Assert.assertEquals(
+        RemoteTestNG7_9.preferentialPackages(",com.acme.*, ,"), "com.acme.*," + remote);
+  }
+
   @Test(timeOut = 60_000)
   public void eachResultCarriesTheNameOfItsOwnTest() throws Exception {
     List<String> events = run(new RemoteTestNG7_9(), XmlSuite.ParallelMode.NONE);
@@ -148,6 +161,8 @@ public class RemoteTestNG7_9Test {
       {"configuration", FailingConfigurationSample.class,
           listenersXml(RescuingConfigurationListener.class.getName()), none, null,
           Arrays.asList(ITestResult.STARTED, ITestResult.SKIP)},
+      // A blank entry must not make every listener preferential.
+      {"empty property", failing, listenersXml(listener), none, null, rescued},
     };
   }
 
@@ -185,6 +200,9 @@ public class RemoteTestNG7_9Test {
           "-serport", String.valueOf(server.getPort()), "-protocol", "json",
           "-usedefaultlisteners", "false"));
       command.addAll(options);
+      if (registration.equals("empty property")) {
+        command.add(1, "-Dtestng.preferential.listeners.package=");
+      }
       command.add(suite.toString());
       // Surefire talks to this JVM through stdout, so keep the child off it.
       process = new ProcessBuilder(command)
