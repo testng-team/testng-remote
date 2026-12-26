@@ -15,11 +15,15 @@ with each release on Maven Central.
 
 ## TestNG versions
 
+This table gives the results of the smoke test below, with the JSON protocol. It is not a promise of support for each
+JDK, IDE or protocol. CI runs all the versions on JDK 11, and 5.14.1 to 5.14.10 on JDK 21 too. The integration with
+Eclipse is not verified.
+
 | TestNG | Status |
 | --- | --- |
-| 6.0 and later | Supported. |
+| 6.0 and later | Compatible: they pass the smoke test. |
 | 5.14.1 to 5.14.10 | Experimental: these tests check them with the adapter for TestNG 6.0, but we do not recommend them. |
-| 5.14.0 and older | Not supported: testng-remote stops with an error. |
+| 5.14.0 and older | Not compatible: testng-remote stops with an error. |
 
 Some releases are exceptions:
 

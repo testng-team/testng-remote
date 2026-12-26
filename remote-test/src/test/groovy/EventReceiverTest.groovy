@@ -39,6 +39,10 @@ def malformed = [
         "null message"                        : "null",
         "null data"                           : '{"type":10,"data":null}',
         "no data"                             : '{"type":10}',
+        "no suite flag"                       : '{"type":10,"data":{"suiteName":"Remote"}}',
+        "null suite flag"                     : '{"type":10,"data":{"suiteName":"Remote","startSuiteRun":null}}',
+        "number as suite flag"                : '{"type":10,"data":{"suiteName":"Remote","startSuiteRun":0}}',
+        "text as suite flag"                  : '{"type":10,"data":{"suiteName":"Remote","startSuiteRun":""}}',
         "data is not an object"               : '{"type":10,"data":"Remote"}',
         "no type"                             : '{"data":{"suiteName":"Remote","startSuiteRun":false}}',
 ]
@@ -49,6 +53,13 @@ malformed.each { name, line ->
     assert !isAccepted(valid[0..-2] + line): name
     // a failed run has no effect on the next one
     assert isAccepted(valid): "valid run after: ${name}"
+}
+
+// the same check for the start and the end of a test
+["", ',"testStart":null', ',"testStart":"false"'].each { flag ->
+    def line = """{"type":100,"data":{"testName":"RemoteTest"${flag}}}""".toString()
+    assert !isAccepted(valid.collect { it == test(false) ? line : it }): line
+    assert !isAccepted(valid.collect { it == test(true) ? line : it }): line
 }
 
 assert !isAccepted([])

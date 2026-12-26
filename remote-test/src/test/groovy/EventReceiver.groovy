@@ -115,11 +115,19 @@ class EventReceiver implements Closeable {
         }
         switch (message.type) {
             case 1: return "suite count"
-            case 10: return "suite ${data.startSuiteRun ? 'start' : 'finish'} ${data.suiteName}"
-            case 100: return "test ${data.testStart ? 'start' : 'finish'} ${data.testName}"
+            case 10: return "suite ${startOrFinish(data.startSuiteRun)} ${data.suiteName}"
+            case 100: return "test ${startOrFinish(data.testStart)} ${data.testName}"
             case 1000: return "${status(data.messageType)} ${data.testMethodName}"
             default: return "unknown message ${message}"
         }
+    }
+
+    private static String startOrFinish(isStart) {
+        // otherwise a message without this flag would be a finish
+        if (!(isStart instanceof Boolean)) {
+            throw new JsonParseException("Not a boolean: ${isStart}")
+        }
+        return isStart ? "start" : "finish"
     }
 
     private static String status(messageType) {
