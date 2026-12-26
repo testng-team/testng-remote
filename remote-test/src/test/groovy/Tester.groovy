@@ -190,7 +190,7 @@ def runTestNGTest(ver) {
     def receiver = new FutureTask<List>({
         def events = []
         server.accept().withCloseable { socket ->
-            socket.inputStream.eachLine("UTF-8") { line -> events << new JsonSlurper().parseText(line) }
+            socket.inputStream.eachLine("UTF-8") { line -> events << describe(parseMessage(line)) }
         }
         return events
     })
@@ -271,7 +271,7 @@ def runProcess(long timeoutSeconds, String... command) {
 def hasExpectedEvents(FutureTask<List> receiver) {
     def events
     try {
-        events = receiver.get(5, TimeUnit.SECONDS).collect { describe(it) }
+        events = receiver.get(5, TimeUnit.SECONDS)
     } catch (ExecutionException e) {
         println "WRONG EVENTS: the client failed: ${e.cause}"
         return false
@@ -293,6 +293,13 @@ def hasExpectedEvents(FutureTask<List> receiver) {
         println "WRONG EVENTS: missing ${missing}, unexpected ${unexpected}, wrong order ${misplaced}"
     }
     return !missing && !unexpected && !misplaced
+}
+
+def parseMessage(String line) {
+    // JsonSlurper ignores what follows a value, but not inside an array
+    def messages = new JsonSlurper().parseText("[" + line + "]")
+    assert messages.size() == 1
+    return messages[0]
 }
 
 // the numbers come from MessageHelper in testng-remote
