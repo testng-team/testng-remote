@@ -193,10 +193,14 @@ public class RemoteTestNG7_9Test {
           .start();
 
       List<Integer> results = new ArrayList<>();
-      for (IMessage message : server.receiveAll(MessageServer.Protocol.JSON)) {
-        if (message instanceof TestResultMessage) {
-          results.add(((TestResultMessage) message).getResult() - MessageHelper.TEST_RESULT);
+      try {
+        for (IMessage message : server.receiveAll(MessageServer.Protocol.JSON)) {
+          if (message instanceof TestResultMessage) {
+            results.add(((TestResultMessage) message).getResult() - MessageHelper.TEST_RESULT);
+          }
         }
+      } catch (Exception e) {
+        throw new AssertionError(Files.readString(output), e);
       }
 
       Assert.assertEquals(results, expected, Files.readString(output));
