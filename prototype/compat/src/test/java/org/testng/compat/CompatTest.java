@@ -142,14 +142,66 @@ public class CompatTest {
   }
 
   /** The listener comes from an annotation, so TestNG adds it after the one of the consumer. */
-  @Test
-  public void consumerSeesTheChangedResult() throws Exception {
+  @Test(dataProvider = "orders")
+  public void consumerSeesTheChangedResult(String before, String after) throws Exception {
     if (!canRun(jarOf("7.13.0"))) {
       throw new SkipException("TestNG 7.13 needs Java 11");
     }
-    List<String> events = run("7.13.0", Collections.singletonList("sample.Rescuing"), "");
+    String previous = System.getProperty(JvmListenerOrder.PROPERTY);
+    try {
+      setOrder(before);
+      List<String> events = run("7.13.0", Collections.singletonList("sample.Rescuing"), "");
 
-    Assert.assertTrue(events.contains("passed: isRescued"), events.toString());
+      Assert.assertTrue(events.contains("passed: isRescued"), events.toString());
+      Assert.assertEquals(System.getProperty(JvmListenerOrder.PROPERTY), after);
+    } finally {
+      setOrder(previous);
+    }
+  }
+
+  /** The value that the property already has, and the one after the call. */
+  @DataProvider
+  public Object[][] orders() {
+    return new Object[][] {
+      {null, "com.intellij.rt.*,org.testng.compat.*"},
+      {"", "org.testng.compat.*"},
+      {"com.acme.*, org.other.*,", "com.acme.*,org.other.*,org.testng.compat.*"},
+      {"org.testng.compat.*,com.acme.*", "org.testng.compat.*,com.acme.*"},
+    };
+  }
+
+  private static void setOrder(String value) {
+    if (value == null) {
+      System.clearProperty(JvmListenerOrder.PROPERTY);
+    } else {
+      System.setProperty(JvmListenerOrder.PROPERTY, value);
+    }
+  }
+
+  @Test(dataProvider = "versions")
+  public void listenerCanBeInAChildClassLoader(String version) throws Exception {
+    List<String> events = new ArrayList<>();
+    Consumer<String> report = events::add;
+    ClassLoader previous = Thread.currentThread().getContextClassLoader();
+    try (URLClassLoader application = createApplicationLoader(version);
+        URLClassLoader consumer = createConsumerLoader(application);
+        URLClassLoader child = new URLClassLoader(new URL[] {toUrl(TEST_CLASSES)}, consumer)) {
+      Thread.currentThread().setContextClassLoader(application);
+      Class<?> runner = child.loadClass("childonly.ChildRunner");
+      Assert.assertSame(runner.getClassLoader(), child);
+      runner.getMethod("run", Class.class, Consumer.class, String.class)
+          .invoke(null, application.loadClass("sample.Lifecycle"), report, createOutput());
+    } finally {
+      Thread.currentThread().setContextClassLoader(previous);
+    }
+
+    Assert.assertEquals(
+        new TreeSet<>(events),
+        new TreeSet<>(Arrays.asList(
+            "test started",
+            "configuration passed: beforeClass",
+            "configuration passed: afterMethod",
+            "test finished")));
   }
 
   @Test(dataProvider = "versions")
@@ -207,7 +259,6 @@ public class CompatTest {
       String version, List<String> classes, String suite, String... listeners) throws Exception {
     List<String> events = Collections.synchronizedList(new ArrayList<String>());
     Consumer<String> report = events::add;
-    File output = Files.createTempDirectory(JARS.getParentFile().toPath(), "output").toFile();
     ClassLoader previous = Thread.currentThread().getContextClassLoader();
     try (URLClassLoader application = createApplicationLoader(version);
         URLClassLoader consumer = createConsumerLoader(application)) {
@@ -220,7 +271,7 @@ public class CompatTest {
       try {
         runner.getClass()
             .getMethod("run", List.class, List.class, List.class, String.class)
-            .invoke(runner, classes, suites, Arrays.asList(listeners), output.getPath());
+            .invoke(runner, classes, suites, Arrays.asList(listeners), createOutput());
       } catch (InvocationTargetException e) {
         if (e.getCause() instanceof Exception) {
           throw (Exception) e.getCause();
@@ -233,6 +284,10 @@ public class CompatTest {
     return events;
   }
 
+  private static String createOutput() throws Exception {
+    return Files.createTempDirectory(JARS.getParentFile().toPath(), "output").toString();
+  }
+
   /** Has TestNG and the tests. It refuses the classes that belong to the runner. */
   private static URLClassLoader createApplicationLoader(String version) throws Exception {
     List<URL> urls = new ArrayList<>();
@@ -243,19 +298,27 @@ public class CompatTest {
     }
     // The parent has the JDK only.
     ClassLoader jdk = ClassLoader.getSystemClassLoader().getParent();
-    return new URLClassLoader(urls.toArray(new URL[0]), jdk) {
+    return createLoader(urls, jdk, "nativerunner.", "org.testng.compat.", "childonly.");
+  }
+
+  private static URLClassLoader createConsumerLoader(ClassLoader application) throws Exception {
+    return createLoader(
+        Arrays.asList(toUrl(CLASSES), toUrl(TEST_CLASSES)), application, "childonly.");
+  }
+
+  private static URLClassLoader createLoader(
+      List<URL> urls, ClassLoader parent, String... refusedPackages) {
+    return new URLClassLoader(urls.toArray(new URL[0]), parent) {
       @Override
       protected Class<?> findClass(String name) throws ClassNotFoundException {
-        if (name.startsWith("nativerunner.") || name.startsWith("org.testng.compat.")) {
-          throw new ClassNotFoundException(name);
+        for (String refused : refusedPackages) {
+          if (name.startsWith(refused)) {
+            throw new ClassNotFoundException(name);
+          }
         }
         return super.findClass(name);
       }
     };
-  }
-
-  private static URLClassLoader createConsumerLoader(ClassLoader application) throws Exception {
-    return new URLClassLoader(new URL[] {toUrl(CLASSES), toUrl(TEST_CLASSES)}, application);
   }
 
   private static boolean hasType(String version, String name) throws Exception {

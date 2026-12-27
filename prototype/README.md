@@ -11,7 +11,7 @@ that code, without the protocol of testng-remote?
 **Extract the selected helpers, after 2.0, and use them in testng-remote first.** Do not extract a complete launcher,
 and do not propose it to Gradle yet.
 
-- It works. One listener bridge and six setters, in 267 lines without comments, run TestNG 6.0 to 8.0 in two consumers.
+- It works. One listener bridge and six setters, in 276 lines without comments, run TestNG 6.0 to 8.0 in two consumers.
 - testng-remote gains the most. One adapter of 89 lines can replace those for 6.5.1 to 7.12, which have 456, and it
   fixes two defects of theirs (see below).
 - Gradle gains less: 158 lines, about 30 % of its TestNG code. That is less than the size of the library, so for Gradle
@@ -43,12 +43,13 @@ and do not propose it to Gradle yet.
 The consumer creates the `TestNG` object, calls the stable methods itself, and calls `run()`:
 
 ```java
+JvmListenerOrder.callBridgedListenersLast(); // optional, only for a launcher that owns the JVM
+
 TestNG testNG = new TestNG(false);
 testNG.setTestClasses(classes);
 
 TestNGSetup setup = TestNGSetup.of(testNG);
 setup.setConfigFailurePolicy("continue").setParallel("methods");
-TestNGSetup.callBridgedListenersLast();
 setup.addListener(myListener); // can also implement ConfigurationEvents and ClassEvents
 
 testNG.run();
@@ -117,7 +118,7 @@ test pass, Gradle reports a pass, as TestNG does. The original reports a failure
 | --- | --- | --- | --- |
 | testng-remote, adapters for 6.5.1 to 7.12 | 456 | 89 | 367 |
 | Gradle, TestNG runner and its listeners | 520 | 362 | 158 |
-| The prototype itself | 0 | 267 | -267 |
+| The prototype itself | 0 | 276 | -276 |
 
 ### Java 8, modules and packaging
 
@@ -137,11 +138,15 @@ test pass, Gradle reports a pass, as TestNG does. The original reports a failure
   event of a skipped test, and the status of a skipped configuration method, depend on the version. A consumer must
   still handle them, as Gradle does.
 - Before 6.5.1, a result does not give its `<test>`, so testng-remote needs `remote6_0` for these versions.
+- TestNG 6.0 sends the configuration events only to a listener that is an `ITestListener` too.
 - TestNG keeps only one listener of each class (seen from 6.10 to 8.0), and two proxies with the same interfaces have
   the same class. So the prototype uses a proxy only for a listener with `ConfigurationEvents` or `ClassEvents`, and it
   refuses a second one with the same interfaces.
-- `callBridgedListenersLast()` works only for the listeners with a proxy. It does nothing before 7.8, and it changes a
-  system property of the JVM.
+- `callBridgedListenersLast()` works only for the listeners with a proxy. It does nothing before 7.8.
+- It also sets a system property, which TestNG reads once. So it acts on every `TestNG` object in the JVM, and nothing
+  can restore the order after the first run. Another runner in the same JVM gets the new order too if it uses this
+  library without relocating it. That is why it is in its own class, `JvmListenerOrder`, for the launcher that owns the
+  JVM. It keeps the packages that the property already has.
 - The adapter for 7.13 is still useful: it configures TestNG without `CommandLineArgs`, which TestNG 9 removes.
 - TestNG 9 is not tested, because it does not exist yet.
 - The integration with Eclipse is not tested. Only the JSON protocol is.

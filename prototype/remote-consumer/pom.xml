@@ -50,6 +50,7 @@
                     <systemPropertyVariables>
                         <compat.target>${project.basedir}/../compat/target</compat.target>
                         <classes>${project.build.outputDirectory}</classes>
+                        <test.classes>${project.build.testOutputDirectory}</test.classes>
                         <dist.jar>${org.testng:testng-remote-dist:jar:shaded}</dist.jar>
                     </systemPropertyVariables>
                 </configuration>

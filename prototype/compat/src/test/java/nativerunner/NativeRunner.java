@@ -5,6 +5,7 @@ import java.util.function.Consumer;
 import org.testng.IMethodInterceptor;
 import org.testng.ITestNGListener;
 import org.testng.TestNG;
+import org.testng.compat.JvmListenerOrder;
 import org.testng.compat.TestNGSetup;
 import org.testng.compat.UnsupportedFeatureException;
 
@@ -27,6 +28,8 @@ public class NativeRunner {
   public void run(
       List<String> classes, List<String> suites, List<String> listeners, String outputDirectory)
       throws Exception {
+    // A worker owns its JVM.
+    JvmListenerOrder.callBridgedListenersLast();
     TestNG testNG = new TestNG(false);
     testNG.setOutputDirectory(outputDirectory);
     testNG.setVerbose(0);
@@ -61,7 +64,6 @@ public class NativeRunner {
         setup.addListener((ITestNGListener) listener);
       }
     }
-    TestNGSetup.callBridgedListenersLast();
     setup.addListener(new ReportingListener(m_report));
     testNG.run();
     m_report.accept("status " + testNG.getStatus());

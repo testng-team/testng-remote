@@ -63,19 +63,27 @@ final class ListenerBridge implements InvocationHandler {
   }
 
   /**
-   * A proxy cannot have non-public interfaces of two packages, and it has {@link Marker}. So this
-   * replaces the other ones with the interfaces that they extend.
+   * Collects the interfaces that a proxy can have. The other ones are replaced with the interfaces
+   * that they extend.
    */
   private static void addTestNGTypes(Class<?> type, Set<Class<?>> result) {
     for (Class<?> current = type; current != null; current = current.getSuperclass()) {
       for (Class<?> implemented : current.getInterfaces()) {
-        if (!Modifier.isPublic(implemented.getModifiers())) {
+        if (!canBeInProxy(implemented)) {
           addTestNGTypes(implemented, result);
         } else if (ITestNGListener.class.isAssignableFrom(implemented)) {
           result.add(implemented);
         }
       }
     }
+  }
+
+  /**
+   * A proxy cannot have non-public interfaces of two packages, and it has {@link Marker}. Its class
+   * loader must also find each interface, but a consumer can be in a child of this class loader.
+   */
+  private static boolean canBeInProxy(Class<?> type) {
+    return Modifier.isPublic(type.getModifiers()) && find(type.getName()) == type;
   }
 
   private static Class<?> findConfigurationType() {

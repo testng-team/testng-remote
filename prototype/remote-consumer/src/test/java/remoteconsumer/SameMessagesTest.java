@@ -10,8 +10,13 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import org.testng.Assert;
 import org.testng.annotations.DataProvider;
@@ -24,6 +29,7 @@ import org.testng.annotations.Test;
 public class SameMessagesTest {
 
   private static final File COMPAT = new File(System.getProperty("compat.target"));
+  private static final int TIMEOUT_SECONDS = 120;
 
   /**
    * One version for each adapter from 6.5 to 7.13. TestNG 7.0.0 is not here, because its adapter sends
@@ -53,6 +59,22 @@ public class SameMessagesTest {
     Assert.assertEquals(receive(version, true), expected);
   }
 
+  /** Each read of the socket is fast here, so a time limit for each read would not stop it. */
+  @Test(timeOut = 30_000)
+  public void endlessMessagesAreStopped() throws Exception {
+    File log = File.createTempFile("endless-", ".log", COMPAT);
+    try {
+      exchange(log, 3, port -> Arrays.asList(
+          "-cp", System.getProperty("test.classes"),
+          EndlessSender.class.getName(), String.valueOf(port)));
+    } catch (AssertionError e) {
+      Assert.assertTrue(e.getMessage().startsWith("still running after 3 s"), e.getMessage());
+      Assert.assertTrue(e.getMessage().contains(EndlessSender.MESSAGE), e.getMessage());
+      return;
+    }
+    Assert.fail("no error");
+  }
+
   private static File testNGJar(String version) {
     return new File(COMPAT, "testng-jars/testng-" + version + ".jar");
   }
@@ -71,40 +93,62 @@ public class SameMessagesTest {
       classpath.add(jar.getPath());
     }
 
+    File log = File.createTempFile("run-" + version + "-", ".log", COMPAT);
+    List<String> result = exchange(log, TIMEOUT_SECONDS, port -> Arrays.asList(
+        "-Dtestng.dtd.http=true",
+        "-cp", String.join(File.pathSeparator, classpath),
+        "org.testng.remote.RemoteTestNG",
+        "-protocol", "json",
+        "-serport", String.valueOf(port),
+        "-d", new File(COMPAT, "remote-output").getPath(),
+        new File(COMPAT, "test-classes/all-samples.xml").getPath()));
+    String output = read(log);
+    Assert.assertEquals(output.contains(CompatRemoteTestNGFactory.MESSAGE), withCompat, output);
+    return result;
+  }
+
+  /**
+   * Starts Java with the arguments for a port, and returns the lines that it sends there. The time
+   * limit is for everything, from the start to the last line.
+   */
+  private static List<String> exchange(
+      File log, int timeoutSeconds, IntFunction<List<String>> arguments) throws Exception {
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
     try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getByName("localhost"))) {
-      server.setSoTimeout(60_000);
-      File log = File.createTempFile("run-" + version + "-", ".log", COMPAT);
-      Process process = new ProcessBuilder(
-              System.getProperty("java.home") + "/bin/java",
-              "-Dtestng.dtd.http=true",
-              "-cp", String.join(File.pathSeparator, classpath),
-              "org.testng.remote.RemoteTestNG",
-              "-protocol", "json",
-              "-serport", String.valueOf(server.getLocalPort()),
-              "-d", new File(COMPAT, "remote-output").getPath(),
-              new File(COMPAT, "test-classes/all-samples.xml").getPath())
-          .redirectErrorStream(true)
-          .redirectOutput(log)
-          .start();
-      try (Socket socket = server.accept()) {
-        socket.setSoTimeout(60_000);
-        List<String> result = readLines(socket);
-        Assert.assertTrue(process.waitFor(60, TimeUnit.SECONDS), "still running, see " + log);
-        Assert.assertEquals(process.exitValue(), 0, "exit code, see " + log);
-        String output = new String(Files.readAllBytes(log.toPath()), StandardCharsets.UTF_8);
-        Assert.assertEquals(output.contains(CompatRemoteTestNGFactory.MESSAGE), withCompat, output);
-        return result;
+      List<String> command = new ArrayList<>();
+      command.add(System.getProperty("java.home") + "/bin/java");
+      command.addAll(arguments.apply(server.getLocalPort()));
+      Process process =
+          new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log).start();
+      // The end of the process, or the end of the server, ends this thread too.
+      FutureTask<List<String>> lines = new FutureTask<>(() -> readLines(server));
+      Thread reader = new Thread(lines, "reader of " + log.getName());
+      reader.setDaemon(true);
+      reader.start();
+      try {
+        if (!process.waitFor(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)) {
+          throw new AssertionError("still running after " + timeoutSeconds + " s: " + read(log));
+        }
+        Assert.assertEquals(process.exitValue(), 0, "exit code, with the log: " + read(log));
+        return lines.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+      } catch (ExecutionException | TimeoutException e) {
+        throw new AssertionError("cannot read the messages, with the log: " + read(log), e);
       } finally {
         process.destroyForcibly();
       }
     }
   }
 
-  private static List<String> readLines(Socket socket) throws IOException {
-    try (BufferedReader reader = new BufferedReader(
-        new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8))) {
+  private static List<String> readLines(ServerSocket server) throws IOException {
+    try (Socket socket = server.accept();
+        BufferedReader reader = new BufferedReader(
+            new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8))) {
       return reader.lines().map(SameMessagesTest::withoutWhatVaries).collect(Collectors.toList());
     }
+  }
+
+  private static String read(File log) throws IOException {
+    return new String(Files.readAllBytes(log.toPath()), StandardCharsets.UTF_8);
   }
 
   /** Drops the times, the identity of the objects, and all but the first line of the stack traces. */

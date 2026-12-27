@@ -3,7 +3,6 @@ package org.testng.compat;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.Set;
 import org.testng.ITestNGListener;
 import org.testng.TestNG;
@@ -22,10 +21,6 @@ import org.testng.TestNG;
  */
 public final class TestNGSetup {
 
-  private static final String LAST_LISTENERS = "testng.preferential.listeners.package";
-  // What TestNG uses without the property.
-  private static final String DEFAULT_LAST_LISTENERS = "com.intellij.rt.*";
-
   private final TestNG m_testNG;
   private final Set<Class<?>> m_bridgeClasses = new HashSet<>();
 
@@ -42,7 +37,7 @@ public final class TestNGSetup {
    * and {@link ClassEvents}.
    *
    * <p>TestNG calls the listeners in the order of the calls. For the listeners that come from the test
-   * classes, see {@link #callBridgedListenersLast()}.
+   * classes, see {@link JvmListenerOrder}.
    *
    * @throws IllegalStateException for a second listener with one of these two interfaces, if it has
    *     the same interfaces as the first one. TestNG would ignore one of them without a word.
@@ -61,26 +56,6 @@ public final class TestNGSetup {
       require("addListener(Object)", "addListener", Object.class, added);
     }
     return this;
-  }
-
-  /**
-   * Makes TestNG call the listeners with {@link ConfigurationEvents} or {@link ClassEvents} after all
-   * the other ones, which can change a result. It works since TestNG 7.8, and does nothing before.
-   *
-   * <p>It changes a system property, because TestNG has no other way, and TestNG reads it only once.
-   * So call this method before the first run in the JVM.
-   */
-  public static void callBridgedListenersLast() {
-    String current = System.getProperty(LAST_LISTENERS, DEFAULT_LAST_LISTENERS);
-    Set<String> packages = new LinkedHashSet<>();
-    for (String name : current.split(",")) {
-      // TestNG matches by substring, so an empty name would match every listener.
-      if (!name.trim().isEmpty()) {
-        packages.add(name.trim());
-      }
-    }
-    packages.add(TestNGSetup.class.getPackage().getName() + ".*");
-    System.setProperty(LAST_LISTENERS, String.join(",", packages));
   }
 
   public TestNGSetup setParallel(String mode) {

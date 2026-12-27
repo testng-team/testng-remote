@@ -1,5 +1,6 @@
 package remoteconsumer;
 
+import org.testng.compat.JvmListenerOrder;
 import org.testng.remote.IRemoteTestNG;
 import org.testng.remote.support.RemoteTestNGFactory;
 import org.testng.shaded.osgi.framework.Version;
@@ -17,6 +18,8 @@ public class CompatRemoteTestNGFactory implements RemoteTestNGFactory {
   @Override
   public IRemoteTestNG createRemoteTestNG() {
     System.out.println(MESSAGE);
+    // The launcher owns this JVM, and has not used TestNG yet.
+    JvmListenerOrder.callBridgedListenersLast();
     return new CompatRemoteTestNG();
   }
 

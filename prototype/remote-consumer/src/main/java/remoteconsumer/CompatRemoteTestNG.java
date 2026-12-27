@@ -43,7 +43,6 @@ public class CompatRemoteTestNG extends AbstractRemoteTestNG {
 
   @Override
   protected void installTestListener(MessageHub hub) {
-    TestNGSetup.callBridgedListenersLast();
     TestNGSetup.of(this).addListener(new SendingListener(hub));
   }
 }
