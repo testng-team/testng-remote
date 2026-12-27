@@ -2,6 +2,7 @@ package org.testng.compat;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import org.testng.ITestNGListener;
@@ -26,6 +27,7 @@ public final class TestNGSetup {
   private static final String DEFAULT_LAST_LISTENERS = "com.intellij.rt.*";
 
   private final TestNG m_testNG;
+  private final Set<Class<?>> m_bridgeClasses = new HashSet<>();
 
   private TestNGSetup(TestNG testNG) {
     m_testNG = testNG;
@@ -41,19 +43,29 @@ public final class TestNGSetup {
    *
    * <p>TestNG calls the listeners in the order of the calls. For the listeners that come from the test
    * classes, see {@link #callBridgedListenersLast()}.
+   *
+   * @throws IllegalStateException for a second listener with one of these two interfaces, if it has
+   *     the same interfaces as the first one. TestNG would ignore one of them without a word.
    */
   public TestNGSetup addListener(ITestNGListener listener) {
-    ITestNGListener bridge = ListenerBridge.create(listener);
+    ITestNGListener added = listener;
+    if (ListenerBridge.isNeededFor(listener)) {
+      added = ListenerBridge.create(listener);
+      if (!m_bridgeClasses.add(added.getClass())) {
+        throw new IllegalStateException(
+            "There is already a listener with the same interfaces as " + listener);
+      }
+    }
     // TestNG 9 may keep only the first one. The second one is for the versions before 6.9.13.
-    if (!invokeIfPresent("addListener", ITestNGListener.class, bridge)) {
-      require("addListener(Object)", "addListener", Object.class, bridge);
+    if (!invokeIfPresent("addListener", ITestNGListener.class, added)) {
+      require("addListener(Object)", "addListener", Object.class, added);
     }
     return this;
   }
 
   /**
-   * Makes TestNG call the listeners of {@link #addListener} after all the other ones, which can change
-   * a result. It works since TestNG 7.9, and does nothing before.
+   * Makes TestNG call the listeners with {@link ConfigurationEvents} or {@link ClassEvents} after all
+   * the other ones, which can change a result. It works since TestNG 7.8, and does nothing before.
    *
    * <p>It changes a system property, because TestNG has no other way, and TestNG reads it only once.
    * So call this method before the first run in the JVM.

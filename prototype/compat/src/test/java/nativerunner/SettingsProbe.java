@@ -25,6 +25,11 @@ public class SettingsProbe {
         case "threadPoolFactory":
           setup.setThreadPoolFactory(TestNG.class.getClassLoader().loadClass(value));
           break;
+        case "listeners":
+          for (int i = 0; i < Integer.parseInt(value); i++) {
+            setup.addListener(new ReportingListener(event -> {}));
+          }
+          break;
         default:
           throw new AssertionError(setting);
       }

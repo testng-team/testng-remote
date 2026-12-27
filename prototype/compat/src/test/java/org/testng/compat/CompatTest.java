@@ -126,6 +126,21 @@ public class CompatTest {
     Assert.assertFalse(events.contains("passed: hasRows[a]"), events.toString());
   }
 
+  /** Since 6.10 at the latest, TestNG keeps one listener of each class. */
+  @Test(dataProvider = "versions")
+  public void consumerKeepsListenersWithTheSameInterfaces(String version) throws Exception {
+    String[] listeners = {"sample.FirstListener", "sample.SecondListener"};
+    for (String listener : listeners) {
+      System.clearProperty(listener);
+    }
+
+    run(version, Collections.singletonList("sample.Lifecycle"), "", listeners);
+
+    for (String listener : listeners) {
+      Assert.assertEquals(System.clearProperty(listener), "called", listener);
+    }
+  }
+
   /** The listener comes from an annotation, so TestNG adds it after the one of the consumer. */
   @Test
   public void consumerSeesTheChangedResult() throws Exception {
@@ -146,6 +161,11 @@ public class CompatTest {
       return;
     }
     Assert.fail("no exception");
+  }
+
+  @Test(dataProvider = "versions")
+  public void secondBridgeOfTheSameClassIsRefused(String version) throws Exception {
+    Assert.assertEquals(probe(version, "listeners", "2"), "IllegalStateException");
   }
 
   @DataProvider
@@ -171,12 +191,15 @@ public class CompatTest {
     if (!canRun(jarOf(version))) {
       throw new SkipException("TestNG " + version + " needs a later Java");
     }
+    Assert.assertEquals(probe(version, setting, value), expected);
+  }
+
+  private static Object probe(String version, String setting, String value) throws Exception {
     try (URLClassLoader application = createApplicationLoader(version);
         URLClassLoader consumer = createConsumerLoader(application)) {
-      Object actual = consumer.loadClass("nativerunner.SettingsProbe")
+      return consumer.loadClass("nativerunner.SettingsProbe")
           .getMethod("apply", String.class, String.class)
           .invoke(null, setting, value);
-      Assert.assertEquals(actual, expected);
     }
   }
 

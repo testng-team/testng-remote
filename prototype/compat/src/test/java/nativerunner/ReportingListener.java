@@ -3,17 +3,14 @@ package nativerunner;
 import java.util.Arrays;
 import java.util.function.Consumer;
 import org.testng.ISuite;
-import org.testng.ISuiteListener;
 import org.testng.ITestClass;
 import org.testng.ITestContext;
-import org.testng.ITestListener;
 import org.testng.ITestResult;
 import org.testng.compat.ClassEvents;
 import org.testng.compat.ConfigurationEvents;
 
 /** Stands for the listener of a build tool, which sends the events with its own transport. */
-class ReportingListener
-    implements ISuiteListener, ITestListener, ConfigurationEvents, ClassEvents {
+class ReportingListener implements RunnerEvents, ConfigurationEvents, ClassEvents {
 
   private final Consumer<String> m_report;
 

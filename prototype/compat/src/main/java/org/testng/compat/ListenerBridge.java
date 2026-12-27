@@ -3,6 +3,7 @@ package org.testng.compat;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -32,6 +33,14 @@ final class ListenerBridge implements InvocationHandler {
     m_listener = listener;
   }
 
+  /**
+   * Tells if TestNG needs a bridge to call all the methods of the listener. The other listeners must
+   * not have one, because TestNG keeps only one listener of each class.
+   */
+  static boolean isNeededFor(ITestNGListener listener) {
+    return listener instanceof ConfigurationEvents || listener instanceof ClassEvents;
+  }
+
   static ITestNGListener create(ITestNGListener listener) {
     Set<Class<?>> types = new LinkedHashSet<>();
     types.add(Marker.class);
@@ -53,10 +62,16 @@ final class ListenerBridge implements InvocationHandler {
         new ListenerBridge(listener));
   }
 
+  /**
+   * A proxy cannot have non-public interfaces of two packages, and it has {@link Marker}. So this
+   * replaces the other ones with the interfaces that they extend.
+   */
   private static void addTestNGTypes(Class<?> type, Set<Class<?>> result) {
     for (Class<?> current = type; current != null; current = current.getSuperclass()) {
       for (Class<?> implemented : current.getInterfaces()) {
-        if (ITestNGListener.class.isAssignableFrom(implemented)) {
+        if (!Modifier.isPublic(implemented.getModifiers())) {
+          addTestNGTypes(implemented, result);
+        } else if (ITestNGListener.class.isAssignableFrom(implemented)) {
           result.add(implemented);
         }
       }
