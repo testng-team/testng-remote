@@ -77,6 +77,10 @@ def versionBlackList = ['5.0', '5.0.1', '5.14.3', '5.14.5', '6.12', '6.13', '6.1
 if (System.getProperty('java.version').startsWith('1.7')) {
     versionBlackList.add('7.*')
 }
+// TestNG 8 needs Java 21
+if (new Version(System.getProperty("java.specification.version")).major < 21) {
+    versionBlackList.add('8\\..*')
+}
 
 // for example -Dtestng.versions=6.0,7.13.0
 def onlyVersions = System.getProperty("testng.versions")?.split(",")*.trim()

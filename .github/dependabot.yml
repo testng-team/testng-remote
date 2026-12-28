@@ -6,10 +6,9 @@ updates:
     interval: daily
   open-pull-requests-limit: 10
   ignore:
+  # each adapter compiles against the TestNG version that it supports
   - dependency-name: org.testng:testng
-    versions:
-    - "> 6.5.1"
- - package-ecosystem: github-actions
-   directory: "/" 
-   schedule:
-     interval: weekly
+- package-ecosystem: github-actions
+  directory: "/"
+  schedule:
+    interval: weekly
