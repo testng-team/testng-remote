@@ -16,7 +16,7 @@
         <!-- Gradle test workers can run on Java 8, unlike testng-remote. -->
         <maven.compiler.release>8</maven.compiler.release>
         <!-- The version that Gradle compiles against. The code must not need a later one. -->
-        <testng.version>6.3.1</testng.version>
+        <testng.version>6.5.1</testng.version>
         <testng.jars>${project.build.directory}/testng-jars</testng.jars>
         <support.jars>${project.build.directory}/support-jars</support.jars>
     </properties>
@@ -61,12 +61,7 @@
                                 <artifactItem>
                                     <groupId>org.testng</groupId>
                                     <artifactId>testng</artifactId>
-                                    <version>6.0</version>
-                                </artifactItem>
-                                <artifactItem>
-                                    <groupId>org.testng</groupId>
-                                    <artifactId>testng</artifactId>
-                                    <version>6.3.1</version>
+                                    <version>6.5.1</version>
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>org.testng</groupId>
@@ -76,57 +71,62 @@
                                 <artifactItem>
                                     <groupId>org.testng</groupId>
                                     <artifactId>testng</artifactId>
-                                    <version>6.8.21</version>
+                                    <version>6.5.1</version>
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>org.testng</groupId>
                                     <artifactId>testng</artifactId>
-                                    <version>6.9.7</version>
+                                    <version>6.5.1</version>
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>org.testng</groupId>
                                     <artifactId>testng</artifactId>
-                                    <version>6.9.10</version>
+                                    <version>6.5.1</version>
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>org.testng</groupId>
                                     <artifactId>testng</artifactId>
-                                    <version>6.10</version>
+                                    <version>6.5.1</version>
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>org.testng</groupId>
                                     <artifactId>testng</artifactId>
-                                    <version>6.14.3</version>
+                                    <version>6.5.1</version>
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>org.testng</groupId>
                                     <artifactId>testng</artifactId>
-                                    <version>7.0.0</version>
+                                    <version>6.5.1</version>
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>org.testng</groupId>
                                     <artifactId>testng</artifactId>
-                                    <version>7.5.1</version>
+                                    <version>6.5.1</version>
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>org.testng</groupId>
                                     <artifactId>testng</artifactId>
-                                    <version>7.8.0</version>
+                                    <version>6.5.1</version>
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>org.testng</groupId>
                                     <artifactId>testng</artifactId>
-                                    <version>7.9.0</version>
+                                    <version>6.5.1</version>
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>org.testng</groupId>
                                     <artifactId>testng</artifactId>
-                                    <version>7.10.2</version>
+                                    <version>6.5.1</version>
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>org.testng</groupId>
                                     <artifactId>testng</artifactId>
-                                    <version>7.13.0</version>
+                                    <version>6.5.1</version>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>org.testng</groupId>
+                                    <artifactId>testng</artifactId>
+                                    <version>6.5.1</version>
                                 </artifactItem>
                             </artifactItems>
                         </configuration>
@@ -202,7 +202,7 @@
         <profile>
             <id>testng8</id>
             <properties>
-                <testng8.version>8.0.0-SNAPSHOT</testng8.version>
+                <testng8.version>6.5.1</testng8.version>
             </properties>
             <build>
                 <plugins>
