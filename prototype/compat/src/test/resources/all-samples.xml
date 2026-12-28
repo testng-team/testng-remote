@@ -1,0 +1,22 @@
+<!DOCTYPE suite SYSTEM "http://testng.org/testng-1.0.dtd" >
+<suite name="All samples" verbose="0">
+
+  <test name="Lifecycle">
+    <groups>
+      <run>
+        <exclude name="excluded" />
+      </run>
+    </groups>
+    <classes>
+      <class name="sample.Lifecycle" />
+      <class name="sample.FailingConfiguration" />
+    </classes>
+  </test>
+
+  <test name="Rescuing">
+    <classes>
+      <class name="sample.Rescuing" />
+    </classes>
+  </test>
+
+</suite>

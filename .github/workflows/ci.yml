@@ -67,6 +67,30 @@ jobs:
       - name: Run the tests of the module for TestNG 7.13 and later
         run: ./mvnw -B -Ptestng8 -pl remote7_13 -am verify
 
+  prototype:
+    name: Prototype of the shared adapters
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@v3
+      - name: Set up JDK
+        uses: actions/setup-java@v3
+        with:
+          java-version: | # the last one runs Maven
+            8
+            21
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build testng-remote
+        run: ./mvnw -B -DskipTests install
+
+      - name: Run both consumers, with TestNG 8 too
+        run: ./mvnw -B -Pprototype,testng8 -pl prototype/compat,prototype/remote-consumer verify
+
+      - name: Run the consumer without testng-remote on Java 8
+        run: ./mvnw -B -Pprototype -pl prototype/compat clean verify "-Djvm=$JAVA_HOME_8_X64/bin/java"
+
   relocation:
     name: Relocation from the old coordinates
     runs-on: ubuntu-22.04
