@@ -67,6 +67,13 @@ jobs:
       - name: Run the tests of the module for TestNG 7.13 and later
         run: ./mvnw -B -Ptestng8 -pl remote7_13 -am verify
 
+      # The build job skips TestNG 8, because it runs on Java 11.
+      - name: Run the integration tests of the TestNG 8 releases
+        run: |
+          mkdir -p ~/.groovy
+          cp -f remote-test/src/test/resources/grapeConfig.xml ~/.groovy
+          ./mvnw -B -e -DskipTests -DskipIntTest=false -Dtestng.versions=8.0.0-beta1 install
+
   prototype:
     name: Prototype of the shared adapters
     runs-on: ubuntu-22.04

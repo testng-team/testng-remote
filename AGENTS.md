@@ -27,7 +27,7 @@ TestNG Remote runs TestNG in a JVM launched by an IDE (mainly the Eclipse plug-i
 ./mvnw -DskipIntTest=false -Dtestng.versions=2.0,2.1,2.4,4.0 clean install
 ```
 
-- The source and target level is 11. CI builds on JDK 11, plus three jobs on JDK 21: TestNG 8, and the integration tests of TestNG 2.0 to 4.0 and of TestNG 4 and 5.
+- The source and target level is 11. CI builds on JDK 11, plus three jobs on JDK 21: TestNG 8 (its snapshot and the integration tests of its releases), and the integration tests of TestNG 2.0 to 4.0 and of TestNG 4 and 5. The integration tests skip TestNG 8 before Java 21, so add each new release of it to `-Dtestng.versions` in the TestNG 8 job.
 - A `-Dtest` pattern that matches nothing still passes, so check the adapter's `Tests run` count.
 - Unit tests open localhost ports 1242-1244, so don't run two builds at once.
 - Integration tests run the dist jar cached in `~/.groovy/grapes`, which may be older than your build; clear `org.testng/testng-remote-dist` there first. CI also copies `remote-test/src/test/resources/grapeConfig.xml` to `~/.groovy` and clears some `~/.m2` entries (see `ci.yml`). Ask before changing these home-directory files.

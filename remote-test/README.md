@@ -17,7 +17,8 @@ with each release on Maven Central, and with four older ones.
 
 This table gives the results of the smoke test below, with the JSON protocol, and for three versions also
 with the object and string protocols. It is not a promise of support for each
-JDK, IDE or protocol. CI runs all the versions of Maven Central on JDK 11, and the oldest ones on JDK 21. The
+JDK, IDE or protocol. CI runs all the versions of Maven Central on JDK 11, except TestNG 8, which needs
+Java 21. It runs TestNG 8 and the oldest versions on JDK 21. The
 integration with Eclipse is not verified.
 
 | TestNG | Status |
