@@ -127,7 +127,7 @@ jobs:
           cache: 'maven'
 
       # Only the Internet Archive has these versions, so download them once.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/testng-archives
           key: testng-archives-${{ hashFiles('remote-test/src/test/groovy/ArchivedVersions.groovy') }}
