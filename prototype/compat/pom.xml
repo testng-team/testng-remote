@@ -163,7 +163,7 @@
                                 <artifactItem>
                                     <groupId>com.google.inject</groupId>
                                     <artifactId>guice</artifactId>
-                                    <version>2.0</version>
+                                    <version>7.0.0</version>
                                 </artifactItem>
                                 <artifactItem>
                                     <groupId>aopalliance</groupId>
